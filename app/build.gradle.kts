@@ -1,3 +1,8 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
 val appVersion = rootProject.file("VERSION").readText().trim()
 val versionParts = appVersion.split(".").map { it.toIntOrNull() ?: error("VERSION must use MAJOR.MINOR.PATCH.") }
 require(versionParts.size == 3) { "VERSION must use MAJOR.MINOR.PATCH." }
@@ -19,11 +24,6 @@ val releaseSigningReady = listOf(
     releaseKeyAlias,
     releaseKeyPassword
 ).all { !it.isNullOrBlank() }
-
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-}
 
 android {
     namespace = "com.mobinsharifi.arazo"
