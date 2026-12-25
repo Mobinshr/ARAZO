@@ -208,7 +208,7 @@ jobs:
             -storepass "$ANDROID_KEYSTORE_PASSWORD" \
             -alias "$ANDROID_KEY_ALIAS" 2>/dev/null |
             awk -F': ' '/SHA1: / { gsub(":", "", $2); print toupper($2); exit }')"
-          APK_SHA1="$(awk '/Signer #1 certificate SHA-1 digest:/ { gsub(":", "", $NF); print toupper($NF); exit }' <<< "$V3_OUTPUT")"
+          APK_SHA1="$(awk '/Signer #1 certificate SHA-1 digest:/ { gsub(":", "", $NF); print toupper($NF); exit }' <<< "$VERIFY_OUTPUT")"
           test -n "$KEY_SHA1"
           test -n "$APK_SHA1"
           test "$APK_SHA1" = "$KEY_SHA1"
