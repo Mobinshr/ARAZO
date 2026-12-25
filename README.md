@@ -7,7 +7,7 @@
 ## وضعیت پروژه
 
 - مخزن GitHub خصوصی است و فقط حساب‌های دارای دسترسی می‌توانند سورس، Release و فایل نصب را ببینند.
-- نسخهٔ آمادهٔ انتشار: **1.1.1**
+- نسخهٔ آمادهٔ انتشار: **1.1.2**
 - پلتفرم: Android، حداقل API 29 (Android 10)
 - شناسهٔ بستهٔ نسخهٔ رسمی: `com.mobinsharifi.arazo`
 - رابط کاربری: فارسی و راست‌چین
@@ -16,23 +16,25 @@
 - تاریخچهٔ گفتگو: فعلاً فقط در حافظهٔ نشست است و با بسته‌شدن برنامه پاک می‌شود.
 - تبلیغ، تحلیل‌گر و سامانهٔ حساب کاربری اختصاصی در برنامه وجود ندارد.
 
-## دریافت نسخهٔ 1.1.1
+## دریافت نسخهٔ 1.1.2
 
-**ARAZO 1.1.1** در GitHub Releases منتشر می‌شود:
+**ARAZO 1.1.2** در GitHub Releases منتشر می‌شود:
 
-- [مشاهدهٔ Release خصوصی v1.1.1](https://github.com/Mobinshr/ARAZO/releases/tag/v1.1.1)
-- [فایل APK: ARAZO-1.1.1.apk](https://github.com/Mobinshr/ARAZO/releases/download/v1.1.1/ARAZO-1.1.1.apk)
+- [مشاهدهٔ Release خصوصی v1.1.2](https://github.com/Mobinshr/ARAZO/releases/tag/v1.1.2)
+- [فایل APK: ARAZO-1.1.2.apk](https://github.com/Mobinshr/ARAZO/releases/download/v1.1.2/ARAZO-1.1.2.apk)
 
 برای مشاهده یا دانلود، باید با حسابی وارد شوی که به مخزن خصوصی دسترسی دارد.
 
-> **دربارهٔ نسخهٔ قدیمی 1.0.0:** اولین APK از نوع Debug و دارای شناسهٔ بستهٔ جداگانه با پسوند `.debug` بود و با کلید موقت CI امضا شد. نسخهٔ رسمی 1.1.1 شناسهٔ بستهٔ اصلی و امضای مشترک Mobin Apps را دارد؛ بنابراین می‌توانی آن را بدون حذف نسخهٔ Debug نصب کنی. پس از اطمینان از اجرای نسخهٔ رسمی، برای حذف آیکون اضافی می‌توانی نسخهٔ Debug را پاک کنی.
+> **دربارهٔ نسخهٔ قدیمی 1.0.0:** اولین APK از نوع Debug و دارای شناسهٔ بستهٔ جداگانه با پسوند `.debug` بود و با کلید موقت CI امضا شد. نسخهٔ رسمی 1.1.2 شناسهٔ بستهٔ اصلی و امضای مشترک Mobin Apps را دارد؛ بنابراین می‌توانی آن را بدون حذف نسخهٔ Debug نصب کنی. پس از اطمینان از اجرای نسخهٔ رسمی، برای حذف آیکون اضافی می‌توانی نسخهٔ Debug را پاک کنی.
 
-## قابلیت‌های نسخهٔ 1.1.1
+## قابلیت‌های نسخهٔ 1.1.2
 
 - تمام قابلیت‌های به‌روزرسانی داخلی نسخهٔ 1.1.0 حفظ شده‌اند.
 - مدیریت صحیح نوار وضعیت، نوار پیمایش، بریدگی نمایشگر و صفحه‌کلید در رابط Edge-to-Edge.
-- محدودیت ۴ مگابایتی برای اندازهٔ پاسخ API چت، برای جلوگیری از مصرف کنترل‌نشدهٔ حافظه.
-- حفظ امضای مشترک Mobin Apps و بررسی گواهی در گردش‌کار انتشار.
+- محدودیت ۲۵۶ کیلوبایتی برای هر پیام، ۱ مگابایتی برای کل درخواست و ۴ مگابایتی برای پاسخ چت.
+- اعتبارسنجی پیام‌ها و آدرس HTTPS، محدودیت پاسخ فرادادهٔ آپدیتر و مدیریت امن‌تر لغو دانلود.
+- جداسازی رابط چت از Activity و تست‌های دستگاه Android 10.
+- سخت‌سازی Worker و کنترل fingerprint گواهی Mobin Apps به‌همراه تأیید V3 برای Android 10+.
 
 ### فعال‌سازی به‌روزرسانی داخلی
 
@@ -59,7 +61,7 @@ ARAZO خودش مدل هوش مصنوعی میزبانی نمی‌کند؛ مت�
 
 ### Cloudflare Workers AI
 
-قالب درگاه شخصی در `backend/cloudflare-worker` قرار دارد. راه‌اندازی آن نیازمند Cloudflare Account، API Token و دو Secret سمت Worker است. جزئیات در راهنمای انتشار و فایل Worker نوشته شده‌اند.
+قالب درگاه شخصی در `backend/cloudflare-worker` قرار دارد. راه‌اندازی آن نیازمند Cloudflare Account، API Token، دو Secret و binding محدودکنندهٔ نرخ `ARAZO_RATE_LIMITER` است. namespace محدودکننده را مطابق حساب Cloudflare خود تنظیم کن. راهنمای کامل در `backend/cloudflare-worker/README.md` قرار دارد.
 
 ## ساخت و تست
 
@@ -68,10 +70,10 @@ ARAZO خودش مدل هوش مصنوعی میزبانی نمی‌کند؛ مت�
 دستور ساخت نسخهٔ Debug:
 
 ```bash
-gradle --no-daemon clean testDebugUnitTest assembleDebug
+./gradlew --no-daemon clean testDebugUnitTest assembleDebug
 ```
 
-گردش‌کار **Android CI** همین تست‌ها و ساخت APK را در هر Push به شاخه‌های main/feature/chore، هر Pull Request به main و اجرای دستی انجام می‌دهد. Artifact آزمایشی به مدت 7 روز در همان اجرای خصوصی GitHub Actions نگهداری می‌شود.
+گردش‌کار **Android CI** تست‌های واحد، تست Worker و تست دستگاه Android 10 را اجرا می‌کند و APK را در هر Push به شاخه‌های main/feature/chore، هر Pull Request به main و اجرای دستی انجام می‌دهد. Artifact آزمایشی به مدت 7 روز در همان اجرای خصوصی GitHub Actions نگهداری می‌شود.
 
 ## نسخه‌بندی و انتشار
 
@@ -80,7 +82,7 @@ gradle --no-daemon clean testDebugUnitTest assembleDebug
 1. مقدار VERSION را افزایش بده.
 2. بخش همان نسخه را در CHANGELOG.md بنویس.
 3. تغییرات برنامه را در Pull Request ادغام کن.
-4. پس از Push به main، گردش‌کار **Private Android Release** تست‌ها را اجرا می‌کند، APK را با امضای مشترک Mobin Apps (V1/V2/V3) امضا می‌کند و Release خصوصی را با یک APK می‌سازد.
+4. پس از Push به main، گردش‌کار **Private Android Release** تست‌ها را اجرا می‌کند، APK را با امضای مشترک Mobin Apps (امضا و fingerprint گواهی و V3 را برای Android 10+ بررسی می‌کند و Release خصوصی را با یک APK می‌سازد.
 
 گردش‌کار انتشار از یک Repository Secret با نام `MOBIN_APPS_SIGNING_BUNDLE` استفاده می‌کند؛ همان Signing Bundle مشترکی که برای پروژه‌های دیگر Mobin Apps ثبت شده است. Secretهای قدیمی و جداگانهٔ مخصوص ARAZO لازم نیستند. قالب دقیق Bundle در docs/RELEASES.md آمده است.
 

@@ -19,7 +19,13 @@
 - Gradle 8.9
 
 دستور بررسی و ساخت:
-gradle --no-daemon clean testDebugUnitTest assembleDebug
+./gradlew --no-daemon clean testDebugUnitTest assembleDebug
+
+تست درگاه Cloudflare:
+`cd backend/cloudflare-worker && npm test`
+
+تست دستگاه Android 10:
+`./gradlew connectedDebugAndroidTest`
 
 ## امنیت
 

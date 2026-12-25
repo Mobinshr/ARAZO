@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2
+- Bound chat input/request sizes and validate message roles; bound private Release metadata reads.
+- Harden the Cloudflare Worker with JSON/schema limits, per-IP rate limiting, and upstream timeout handling.
+- Split chat view presentation out of MainActivity and add Android API 29 instrumentation coverage.
+- Verify the Mobin Apps certificate fingerprint and V3 signature for the supported Android API range; use the checked-in Gradle Wrapper.
+
 ## 1.1.1
 - Handle system-bar, display-cutout, and keyboard insets so the interface remains usable with Android 15+ edge-to-edge enforcement.
 - Limit chat API response bodies to 4 MiB to avoid unbounded memory use when an upstream service returns an unexpectedly large response.
