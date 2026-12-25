@@ -48,7 +48,7 @@ ARAZO خودش مدل هوش مصنوعی میزبانی نمی‌کند؛ مت�
 
 دستور ساخت: gradle --no-daemon clean testDebugUnitTest assembleDebug
 
-گردش‌کار **Android CI** همین تست‌ها و ساخت APK را در هر Push به main/feature، هر Pull Request به main و اجرای دستی انجام می‌دهد. Artifact آزمایشی به مدت 7 روز در همان اجرای خصوصی GitHub Actions نگهداری می‌شود.
+گردش‌کار **Android CI** همین تست‌ها و ساخت APK را در هر Push به main/feature/chore، هر Pull Request به main و اجرای دستی انجام می‌دهد. Artifact آزمایشی به مدت 7 روز در همان اجرای خصوصی GitHub Actions نگهداری می‌شود.
 
 ## نسخه‌بندی و انتشار
 
