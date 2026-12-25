@@ -7,7 +7,7 @@ const accountId = "a".repeat(32);
 
 function makeEnv(overrides = {}) {
   return {
-    ARAZO_ACCESS_SECRET: "a-long-test-secret",
+    ARAZO_ACCESS_SECRET: "a".repeat(32),
     CLOUDFLARE_API_TOKEN: "cloudflare-test-token",
     CLOUDFLARE_ACCOUNT_ID: accountId,
     CLOUDFLARE_MODEL: "@cf/test-configured-model",
@@ -18,7 +18,7 @@ function makeEnv(overrides = {}) {
 
 function makeRequest(body, options = {}) {
   const headers = new Headers({
-    Authorization: "Bearer a-long-test-secret",
+    Authorization: "Bearer " + "a".repeat(32),
     "Content-Type": "application/json",
     "CF-Connecting-IP": "203.0.113.8"
   });
@@ -39,6 +39,14 @@ async function withFetch(mock, action) {
 test("rejects unknown paths", async () => {
   const response = await worker.fetch(makeRequest("{}", { url: "https://arazo.example/not-found" }), makeEnv());
   assert.equal(response.status, 404);
+});
+
+test("rejects an API secret shorter than 32 characters", async () => {
+  const response = await worker.fetch(
+    makeRequest(JSON.stringify({ messages: [{ role: "user", content: "Hi" }] })),
+    makeEnv({ ARAZO_ACCESS_SECRET: "too-short" })
+  );
+  assert.equal(response.status, 503);
 });
 
 test("rejects invalid server configuration", async () => {
@@ -75,7 +83,7 @@ test("rejects requests over the configured rate limit", async () => {
   );
   assert.equal(response.status, 429);
   assert.equal(response.headers.get("Retry-After"), "60");
-  assert.equal(key, "a-long-test-secret");
+  assert.equal(key, "a".repeat(32));
 });
 
 test("rejects request bodies over 1 MiB", async () => {

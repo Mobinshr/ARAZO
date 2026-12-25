@@ -13,9 +13,12 @@ function jsonError(message, status, extraHeaders = {}) {
 }
 
 function constantTimeEqual(left, right) {
-  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
-  let difference = 0;
-  for (let index = 0; index < left.length; index += 1) difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  if (typeof left !== "string" || typeof right !== "string") return false;
+  const length = Math.max(left.length, right.length);
+  let difference = left.length ^ right.length;
+  for (let index = 0; index < length; index += 1) {
+    difference |= (left.charCodeAt(index) || 0) ^ (right.charCodeAt(index) || 0);
+  }
   return difference === 0;
 }
 
@@ -106,7 +109,8 @@ export default {
     }
 
     const accountId = env.CLOUDFLARE_ACCOUNT_ID;
-    if (!env.ARAZO_ACCESS_SECRET || !env.CLOUDFLARE_API_TOKEN ||
+    if (typeof env.ARAZO_ACCESS_SECRET !== "string" || env.ARAZO_ACCESS_SECRET.length < 32 ||
+        !env.CLOUDFLARE_API_TOKEN ||
         typeof accountId !== "string" || !/^[a-f0-9]{32}$/i.test(accountId)) {
       return jsonError("Worker secrets or account configuration are missing or invalid.", 503);
     }
