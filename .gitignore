@@ -19,3 +19,6 @@ secrets.properties
 *.aab
 /dist/
 /keystore/
+
+# Cloudflare Worker local secrets
+**/.dev.vars

@@ -34,18 +34,14 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var settingsStore: SettingsStore
-    private lateinit var messageContainer: LinearLayout
-    private lateinit var chatScroll: ScrollView
-    private lateinit var messageInput: EditText
-    private lateinit var sendButton: TextView
-    private lateinit var footerText: TextView
+    private lateinit var chatScreen: ChatScreen
 
     private val chatHistory = mutableListOf<ChatMessage>()
     private val networkExecutor = Executors.newSingleThreadExecutor()
     private val updateExecutor = Executors.newSingleThreadExecutor()
     private var isSending = false
     private var updateBusy = false
-    private var updateCancelRequested = false
+    private val updateDownloadCancellation = UpdateDownloadCancellation()
     private var pendingInstallAfterPermission = false
     private var downloadedUpdateApk: File? = null
     private var updateProgressDialog: AlertDialog? = null
@@ -70,10 +66,17 @@ class MainActivity : Activity() {
             isAppearanceLightNavigationBars = false
         }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        val screen = createScreen()
+        chatScreen = ChatScreen(
+            activity = this,
+            onNewConversation = { startNewConversation() },
+            onOpenSettings = { showSettingsDialog() },
+            onCheckUpdates = { checkForUpdates(showFeedback = true) },
+            onSendMessage = { sendMessage() }
+        )
+        val screen = chatScreen.createScreen()
         setContentView(screen)
         applyWindowInsets(screen)
-        renderWelcome()
+        chatScreen.renderWelcome()
         refreshFooter()
         cleanupStaleUpdateFiles()
         window.decorView.post {
@@ -104,256 +107,14 @@ class MainActivity : Activity() {
         ViewCompat.requestApplyInsets(root)
     }
 
-    private fun createScreen(): View {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(18), dp(12), dp(18), dp(10))
-            setBackgroundColor(COLOR_BACKGROUND)
-        }
-
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-
-        val logo = TextView(this).apply {
-            text = "A"
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            background = rounded(COLOR_ACCENT, 16f)
-        }
-        header.addView(logo, LinearLayout.LayoutParams(dp(48), dp(48)))
-
-        val brand = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(11), 0, 0, 0)
-        }
-        brand.addView(TextView(this).apply {
-            text = "ARAZO"
-            textSize = 19f
-            setTextColor(COLOR_TEXT)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            letterSpacing = 0.08f
-        })
-        brand.addView(TextView(this).apply {
-            text = "PERSONAL AI ASSISTANT"
-            textSize = 9f
-            setTextColor(COLOR_MUTED)
-            letterSpacing = 0.12f
-        })
-        header.addView(brand, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-
-        header.addView(actionButton("＋", "گفتگوی تازه") { startNewConversation() },
-            LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(7) })
-        header.addView(actionButton("⚙", "تنظیمات اتصال") { showSettingsDialog() },
-            LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(7) })
-        header.addView(actionButton("↻", "بررسی به‌روزرسانی") {
-            checkForUpdates(showFeedback = true)
-        }, LinearLayout.LayoutParams(dp(42), dp(42)))
-
-        root.addView(header, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(58)
-        ))
-
-        val divider = View(this).apply { setBackgroundColor(COLOR_DIVIDER) }
-        root.addView(divider, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(1)
-        ).apply {
-            topMargin = dp(8)
-            bottomMargin = dp(8)
-        })
-
-        chatScroll = ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
-            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-        }
-        messageContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(2), dp(12), dp(2), dp(18))
-        }
-        chatScroll.addView(messageContainer, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT
-        ))
-        root.addView(chatScroll, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            0,
-            1f
-        ))
-
-        val composer = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            background = rounded(COLOR_PANEL, 20f, COLOR_DIVIDER)
-            setPadding(dp(10), dp(7), dp(8), dp(7))
-        }
-
-        messageInput = EditText(this).apply {
-            hint = "پیامت رو اینجا بنویس..."
-            setHintTextColor(COLOR_HINT)
-            setTextColor(COLOR_TEXT)
-            textSize = 15f
-            background = null
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            minLines = 1
-            maxLines = 4
-            gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-            inputType = InputType.TYPE_CLASS_TEXT or
-                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-            setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_SEND) {
-                    sendMessage()
-                    true
-                } else {
-                    false
-                }
-            }
-        }
-        composer.addView(messageInput, LinearLayout.LayoutParams(
-            0,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            1f
-        ))
-
-        sendButton = TextView(this).apply {
-            text = "➤"
-            textSize = 21f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            background = rounded(COLOR_ACCENT, 16f)
-            isClickable = true
-            isFocusable = true
-            contentDescription = "ارسال پیام"
-            setOnClickListener { sendMessage() }
-        }
-        composer.addView(sendButton, LinearLayout.LayoutParams(dp(46), dp(46)))
-        root.addView(composer, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
-
-        footerText = TextView(this).apply {
-            textSize = 10f
-            setTextColor(COLOR_MUTED)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
-            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-        }
-        root.addView(footerText, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
-
-        return root
-    }
-
-    private fun renderWelcome() {
-        messageContainer.removeAllViews()
-
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(20), dp(34), dp(20), dp(28))
-        }
-
-        val mark = TextView(this).apply {
-            text = "A"
-            textSize = 40f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            background = rounded(COLOR_ACCENT, 26f)
-        }
-        panel.addView(mark, LinearLayout.LayoutParams(dp(82), dp(82)).apply {
-            bottomMargin = dp(24)
-        })
-
-        panel.addView(TextView(this).apply {
-            text = "سلام، من ARAZO هستم."
-            textSize = 22f
-            setTextColor(COLOR_TEXT)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(10) })
-
-        panel.addView(TextView(this).apply {
-            text = "دستیار هوشمند شخصی تو برای پرسیدن، نوشتن و فکر کردن."
-            textSize = 14f
-            setTextColor(COLOR_MUTED)
-            gravity = Gravity.CENTER
-            textDirection = View.TEXT_DIRECTION_RTL
-        }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(22) })
-
-        val pill = TextView(this).apply {
-            text = "●   آماده‌ام؛ اولین پیامت رو بفرست"
-            textSize = 12f
-            setTextColor(COLOR_SOFT)
-            gravity = Gravity.CENTER
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = rounded(COLOR_PANEL, 24f, COLOR_DIVIDER)
-        }
-        panel.addView(pill, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
-
-        messageContainer.addView(panel, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
-    }
-
-    private fun addMessage(message: ChatMessage) {
-        val bubble = TextView(this).apply {
-            text = message.content
-            textSize = 15f
-            setTextColor(if (message.role == "user") Color.WHITE else COLOR_TEXT)
-            setPadding(dp(15), dp(11), dp(15), dp(11))
-            background = rounded(
-                if (message.role == "user") COLOR_USER_BUBBLE else COLOR_ASSISTANT_BUBBLE,
-                18f
-            )
-            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            maxWidth = resources.displayMetrics.widthPixels - dp(76)
-            setLineSpacing(dp(2).toFloat(), 1f)
-        }
-
-        val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        params.gravity = if (message.role == "user") Gravity.RIGHT else Gravity.LEFT
-        params.bottomMargin = dp(12)
-        messageContainer.addView(bubble, params)
-        scrollToBottom()
-    }
-
     private fun sendMessage() {
         if (isSending) return
-        val userText = messageInput.text?.toString()?.trim().orEmpty()
+        val userText = chatScreen.messageInput.text?.toString()?.trim().orEmpty()
         if (userText.isBlank()) return
+        if (userText.toByteArray(Charsets.UTF_8).size > ChatRequestBuilder.MAX_MESSAGE_BYTES) {
+            Toast.makeText(this, "اندازهٔ هر پیام نباید بیشتر از ۲۵۶ کیلوبایت باشد.", Toast.LENGTH_LONG).show()
+            return
+        }
 
         val settings = settingsStore.load()
         if (settings.apiKey.isBlank()) {
@@ -362,50 +123,36 @@ class MainActivity : Activity() {
             return
         }
 
-        if (chatHistory.isEmpty()) messageContainer.removeAllViews()
+        if (chatHistory.isEmpty()) chatScreen.clearMessages()
         val userMessage = ChatMessage("user", userText)
         chatHistory.add(userMessage)
-        addMessage(userMessage)
-        messageInput.setText("")
+        chatScreen.addMessage(userMessage)
+        chatScreen.messageInput.setText("")
 
         isSending = true
-        sendButton.isEnabled = false
-        sendButton.alpha = 0.55f
-
-        val waiting = TextView(this).apply {
-            text = "ARAZO در حال فکر کردنه..."
-            textSize = 12f
-            setTextColor(COLOR_MUTED)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-        }
-        val waitingParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply {
-            gravity = Gravity.LEFT
-            bottomMargin = dp(10)
-        }
-        messageContainer.addView(waiting, waitingParams)
-        scrollToBottom()
+        chatScreen.setSending(true)
+        val waiting = chatScreen.addThinkingIndicator()
 
         val requestMessages = chatHistory.takeLast(MAX_CONTEXT_MESSAGES).toList()
         networkExecutor.execute {
             try {
                 val answer = ApiClient(settings).send(requestMessages)
                 runOnUiThread {
-                    messageContainer.removeView(waiting)
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    chatScreen.removeView(waiting)
                     val assistantMessage = ChatMessage("assistant", answer)
                     chatHistory.add(assistantMessage)
-                    addMessage(assistantMessage)
+                    chatScreen.addMessage(assistantMessage)
                     finishSending()
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    messageContainer.removeView(waiting)
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    chatScreen.removeView(waiting)
                     val errorText = error.localizedMessage
                         ?.takeIf { it.isNotBlank() }
                         ?: "اتصال برقرار نشد. اینترنت و تنظیمات API را بررسی کن."
-                    addMessage(ChatMessage("assistant", "مشکلی پیش اومد:\n" + errorText))
+                    chatScreen.addMessage(ChatMessage("assistant", "مشکلی پیش اومد:\n" + errorText))
                     finishSending()
                 }
             }
@@ -414,8 +161,7 @@ class MainActivity : Activity() {
 
     private fun finishSending() {
         isSending = false
-        sendButton.isEnabled = true
-        sendButton.alpha = 1f
+        chatScreen.setSending(false)
         refreshFooter()
     }
 
@@ -425,7 +171,7 @@ class MainActivity : Activity() {
             return
         }
         chatHistory.clear()
-        renderWelcome()
+        chatScreen.renderWelcome()
         refreshFooter()
     }
 
@@ -687,7 +433,7 @@ class MainActivity : Activity() {
         }
 
         updateBusy = true
-        updateCancelRequested = false
+        updateDownloadCancellation.reset()
         showUpdateDownloadProgress(update)
 
         val destination = File(
@@ -702,11 +448,20 @@ class MainActivity : Activity() {
                     token = token,
                     destination = destination,
                     onProgress = { value ->
-                        runOnUiThread { updateDownloadProgress(value) }
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) updateDownloadProgress(value)
+                        }
                     },
-                    isCancelled = { updateCancelRequested }
+                    cancellation = updateDownloadCancellation
                 )
                 runOnUiThread {
+                    if (isFinishing || isDestroyed || updateDownloadCancellation.isCancelled()) {
+                        apk.delete()
+                        updateBusy = false
+                        updateProgressDialog?.dismiss()
+                        updateProgressDialog = null
+                        return@runOnUiThread
+                    }
                     updateBusy = false
                     updateProgressDialog?.dismiss()
                     updateProgressDialog = null
@@ -721,7 +476,7 @@ class MainActivity : Activity() {
                     updateBusy = false
                     updateProgressDialog?.dismiss()
                     updateProgressDialog = null
-                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (isFinishing || isDestroyed || updateDownloadCancellation.isCancelled()) return@runOnUiThread
                     Toast.makeText(
                         this,
                         error.localizedMessage ?: "دانلود یا بررسی APK ناموفق بود.",
@@ -765,7 +520,7 @@ class MainActivity : Activity() {
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-                updateCancelRequested = true
+                updateDownloadCancellation.cancel()
                 updateProgressLabel?.text = "در حال لغو دانلود…"
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
             }
@@ -902,31 +657,8 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun actionButton(symbol: String, description: String, action: () -> Unit): TextView {
-        return TextView(this).apply {
-            text = symbol
-            textSize = 21f
-            gravity = Gravity.CENTER
-            contentDescription = description
-            setTextColor(COLOR_SOFT)
-            background = rounded(COLOR_PANEL, 14f, COLOR_DIVIDER)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { action() }
-        }
-    }
-
     private fun refreshFooter() {
-        val hasKey = settingsStore.load().apiKey.isNotBlank()
-        footerText.text = if (hasKey) {
-            "🔒 کلید اتصال روی همین دستگاه رمزنگاری شده نگهداری می‌شود"
-        } else {
-            "برای شروع، از تنظیمات یک API Key یا رمز Worker وارد کن"
-        }
-    }
-
-    private fun scrollToBottom() {
-        chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }
+        chatScreen.refreshFooter(settingsStore.load().apiKey.isNotBlank())
     }
 
     private fun rounded(color: Int, radiusDp: Float, strokeColor: Int? = null): GradientDrawable {
@@ -944,13 +676,15 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         updateCheckHandler.removeCallbacks(updateCheckRunnable)
         networkExecutor.shutdownNow()
-        updateCancelRequested = true
+        updateDownloadCancellation.cancel()
+        updateProgressDialog?.dismiss()
+        updateProgressDialog = null
         updateExecutor.shutdownNow()
         super.onDestroy()
     }
 
     companion object {
-        private const val MAX_CONTEXT_MESSAGES = 20
+        private const val MAX_CONTEXT_MESSAGES = ChatRequestBuilder.MAX_MESSAGES
         private const val UPDATE_PREFS = "arazo_update_state"
         private const val LAST_UPDATE_CHECK = "last_update_check"
         private const val DEFERRED_UPDATE_VERSION = "deferred_update_version"

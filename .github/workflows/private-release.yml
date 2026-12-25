@@ -11,6 +11,10 @@ on:
       - build.gradle.kts
       - settings.gradle.kts
       - gradle.properties
+      - gradle/**
+      - gradlew
+      - gradlew.bat
+      - backend/**
       - .github/workflows/private-release.yml
   workflow_dispatch:
 
@@ -144,18 +148,34 @@ jobs:
           print("Mobin Apps signing bundle parsed and keystore validated.")
           PY
 
-      - name: Set up Gradle 8.9
+      - name: Set up Gradle from the project wrapper
         if: steps.existing.outputs.exists != 'true'
         uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: "8.9"
 
-      - name: Run tests and build unsigned release APK
+      - name: Set up Node.js for Worker tests
         if: steps.existing.outputs.exists != 'true'
-        run: |
-          set -euo pipefail
-          gradle --no-daemon clean testDebugUnitTest assembleRelease
-          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Test Cloudflare Worker
+        if: steps.existing.outputs.exists != 'true'
+        working-directory: backend/cloudflare-worker
+        run: npm test
+
+      - name: Run Android unit and device tests before release build
+        if: steps.existing.outputs.exists != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: default
+          arch: x86_64
+          disable-animations: true
+          script: ./gradlew --no-daemon clean testDebugUnitTest connectedDebugAndroidTest assembleRelease
+
+      - name: Verify unsigned APK exists
+        if: steps.existing.outputs.exists != 'true'
+        run: test -s app/build/outputs/apk/release/app-release-unsigned.apk
 
       - name: Apply permanent Mobin Apps V1/V2/V3 signature
         if: steps.existing.outputs.exists != 'true'
@@ -181,17 +201,15 @@ jobs:
           cp "$SIGNED_APK" "dist/ARAZO-${{ steps.version.outputs.version }}.apk"
           echo "APK_PATH=dist/ARAZO-${{ steps.version.outputs.version }}.apk" >> "$GITHUB_ENV"
 
-      - name: Verify Mobin Apps signing certificate and signature schemes
+      - name: Verify Mobin Apps certificate and supported signature scheme
         if: steps.existing.outputs.exists != 'true'
         shell: bash
         run: |
           set -euo pipefail
           APK="$APK_PATH"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
 
-          # This app declares minSdk 29. Verify only the Android versions the
-          # APK actually supports. Trying API ranges below minSdk makes the
-          # verifier reject the artifact even though the signing operation worked.
           if ! VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"; then
             printf '%s\n' "$VERIFY_OUTPUT"
             echo "::error::apksigner rejected the APK for its supported Android API range."
@@ -199,22 +217,39 @@ jobs:
           fi
           printf '%s\n' "$VERIFY_OUTPUT"
           if ! grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"; then
-            echo "::error::The APK did not verify with the V3 scheme required for Android 10+."
+            echo "::error::V3 signature verification failed for the app's Android 10+ range."
             exit 1
           fi
 
-          KEY_SHA1="$(keytool -list -v \
+          EXPECTED_SHA1="4194F368BD9C3DCE2FBB649C45206841CEA45539"
+          EXPECTED_SHA256="1F3C571E35FE043338FAADA10ABBB9DC30844A9652F51744931D24F90BA2D42D"
+          KEY_FINGERPRINTS="$(keytool -list -v \
             -keystore "$ANDROID_KEYSTORE_PATH" \
             -storepass "$ANDROID_KEYSTORE_PASSWORD" \
-            -alias "$ANDROID_KEY_ALIAS" 2>/dev/null |
-            awk -F': ' '/SHA1: / { gsub(":", "", $2); print toupper($2); exit }')"
-          APK_SHA1="$(awk '/Signer #1 certificate SHA-1 digest:/ { gsub(":", "", $NF); print toupper($NF); exit }' <<< "$VERIFY_OUTPUT")"
-          test -n "$KEY_SHA1"
-          test -n "$APK_SHA1"
-          test "$APK_SHA1" = "$KEY_SHA1"
+            -alias "$ANDROID_KEY_ALIAS" 2>/dev/null)"
+          KEY_SHA1="$(printf '%s\n' "$KEY_FINGERPRINTS" | awk '/SHA1: / { print $2; exit }' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          KEY_SHA256="$(printf '%s\n' "$KEY_FINGERPRINTS" | awk '/SHA256: / { print $2; exit }' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          APK_SHA1="$(printf '%s\n' "$VERIFY_OUTPUT" | awk '/Signer #1 certificate SHA-1 digest:/ { print $NF; exit }' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          APK_SHA256="$(printf '%s\n' "$VERIFY_OUTPUT" | awk '/Signer #1 certificate SHA-256 digest:/ { print $NF; exit }' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
 
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "sdkVersion:'29'"
-          echo "ARAZO APK uses the shared Mobin Apps certificate with verified V1, V2, and V3 signatures."
+          test "$KEY_SHA1" = "$EXPECTED_SHA1"
+          test "$APK_SHA1" = "$EXPECTED_SHA1"
+          test "$KEY_SHA256" = "$EXPECTED_SHA256"
+          test "$APK_SHA256" = "$EXPECTED_SHA256"
+
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          VERSION_CODE="$(python3 - "$VERSION" <<'PY'
+          import sys
+          major, minor, patch = (int(value) for value in sys.argv[1].split("."))
+          print(major * 1_000_000 + minor * 1_000 + patch)
+          PY
+          )"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          grep -F "package: name='com.mobinsharifi.arazo'" <<< "$BADGING"
+          grep -F "versionCode='$VERSION_CODE' versionName='$VERSION'" <<< "$BADGING"
+          grep -F "sdkVersion:'29'" <<< "$BADGING"
+          grep -F "targetSdkVersion:'35'" <<< "$BADGING"
+          echo "Mobin Apps certificate fingerprint and V3 verification for Android API 29+ passed."
 
       - name: Prepare release notes and updater metadata
         if: steps.existing.outputs.exists != 'true'
@@ -264,7 +299,7 @@ jobs:
             echo "APK file: $APK_NAME"
             echo "Minimum Android: 10 (API 29)"
             echo "SHA-256: $SHA256"
-            echo "Signature: Mobin Apps V1/V2/V3"
+            echo "Signature: Mobin Apps certificate; V3 verified for Android API 29+"
           } > dist/release-notes.md
 
       - name: Create private GitHub Release

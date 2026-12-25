@@ -21,6 +21,35 @@ internal data class AppUpdate(
     val sha256: String
 )
 
+internal class UpdateDownloadCancellation {
+    private val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val activeConnection =
+        java.util.concurrent.atomic.AtomicReference<java.net.HttpURLConnection?>(null)
+
+    fun reset() {
+        activeConnection.set(null)
+        cancelled.set(false)
+    }
+
+    fun cancel() {
+        cancelled.set(true)
+        activeConnection.getAndSet(null)?.disconnect()
+    }
+
+    fun isCancelled(): Boolean = cancelled.get()
+
+    internal fun attach(connection: java.net.HttpURLConnection) {
+        activeConnection.set(connection)
+        if (cancelled.get() && activeConnection.compareAndSet(connection, null)) {
+            connection.disconnect()
+        }
+    }
+
+    internal fun detach(connection: java.net.HttpURLConnection) {
+        activeConnection.compareAndSet(connection, null)
+    }
+}
+
 internal object UpdateManager {
     private const val RELEASES_API =
         "https://api.github.com/repos/Mobinshr/ARAZO/releases/latest"
@@ -28,6 +57,7 @@ internal object UpdateManager {
         "https://api.github.com/repos/Mobinshr/ARAZO/releases/assets/"
     private const val USER_AGENT = "ARAZO-Android-Updater"
     private const val MAX_APK_BYTES = 100L * 1024L * 1024L
+    private const val MAX_RELEASE_METADATA_BYTES = 2 * 1024 * 1024
     private const val TOTAL_DOWNLOAD_TIMEOUT_MS = 15 * 60 * 1000L
     private const val IDLE_DOWNLOAD_TIMEOUT_MS = 3 * 60 * 1000
 
@@ -125,6 +155,7 @@ internal object UpdateManager {
         token: String,
         destination: File,
         onProgress: (Float) -> Unit,
+        cancellation: UpdateDownloadCancellation? = null,
         isCancelled: () -> Boolean = { false }
     ): File {
         require(token.isNotBlank()) { "توکن دسترسی GitHub وارد نشده است." }
@@ -153,6 +184,7 @@ internal object UpdateManager {
                 setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             }
             apiConnection = initialConnection
+            cancellation?.attach(initialConnection)
 
             val apiStatus = initialConnection.responseCode
             val streamConnection: HttpURLConnection = when (apiStatus) {
@@ -170,7 +202,7 @@ internal object UpdateManager {
                     }
                     initialConnection.disconnect()
                     apiConnection = null
-                    (redirect.openConnection() as HttpURLConnection).apply {
+                    val redirectConnection = (redirect.openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
                         connectTimeout = 20_000
                         readTimeout = IDLE_DOWNLOAD_TIMEOUT_MS
@@ -178,6 +210,8 @@ internal object UpdateManager {
                         setRequestProperty("User-Agent", USER_AGENT)
                         setRequestProperty("Accept", "application/octet-stream")
                     }
+                    cancellation?.attach(redirectConnection)
+                    redirectConnection
                 }
                 401, 403, 404 -> throw IOException(
                     "دسترسی دریافت APK رد شد؛ اعتبار توکن فقط‌خواندنی GitHub را بررسی کن."
@@ -203,7 +237,9 @@ internal object UpdateManager {
                 FileOutputStream(partial).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
-                        if (isCancelled()) throw InterruptedIOException("دانلود توسط کاربر لغو شد.")
+                        if (cancellation?.isCancelled() == true || isCancelled()) {
+                            throw InterruptedIOException("دانلود توسط کاربر لغو شد.")
+                        }
                         val remaining = deadline - SystemClock.elapsedRealtime()
                         if (remaining <= 0) {
                             throw SocketTimeoutException("دانلود پس از رسیدن به محدودیت ۱۵ دقیقه متوقف شد.")
@@ -272,8 +308,14 @@ internal object UpdateManager {
             partial.delete()
             throw error
         } finally {
-            try { downloadConnection?.disconnect() } catch (_: Exception) { }
-            try { apiConnection?.disconnect() } catch (_: Exception) { }
+            downloadConnection?.let { connection ->
+                try { connection.disconnect() } catch (_: Exception) { }
+                cancellation?.detach(connection)
+            }
+            apiConnection?.let { connection ->
+                try { connection.disconnect() } catch (_: Exception) { }
+                cancellation?.detach(connection)
+            }
         }
     }
 
@@ -338,7 +380,9 @@ internal object UpdateManager {
             if (statusCode !in 200..299) {
                 throw IOException("بررسی نسخه در گیت‌هاب ناموفق بود (HTTP $statusCode).")
             }
-            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            return connection.inputStream.use {
+                HttpResponseReader.readLimitedUtf8(it, MAX_RELEASE_METADATA_BYTES)
+            }
         } finally {
             connection.disconnect()
         }
