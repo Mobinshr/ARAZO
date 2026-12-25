@@ -261,7 +261,7 @@ internal class ChatScreen(
             )
             textDirection = View.TEXT_DIRECTION_FIRST_STRONG
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            maxWidth = resources.displayMetrics.widthPixels - dp(76)
+            maxWidth = activity.resources.displayMetrics.widthPixels - dp(76)
             setLineSpacing(dp(2).toFloat(), 1f)
         }
 
