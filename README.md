@@ -1,5 +1,48 @@
 # ARAZO AI
 
-Your private personal AI assistant.
+دستیار هوش مصنوعی شخصی و خصوصی؛ نسخهٔ اول فقط چت متنی دارد.
 
-This repository is private and contains the Android application source code.
+## وضعیت پروژه
+- برنامهٔ اندروید با حداقل Android 10 (API 29)
+- رابط فارسی و راست‌چین
+- اتصال به APIهای سازگار با قالب OpenAI Chat Completions
+- ذخیرهٔ کلید اتصال با Android Keystore و رمزنگاری AES-GCM
+- پیام‌ها فقط در حافظهٔ همان نشست نگه داشته می‌شوند؛ تاریخچه به سرور یا فضای ابری ARAZO ارسال نمی‌شود.
+- هیچ تحلیل‌گر، تبلیغ یا سرویس جمع‌آوری آمار در برنامه وجود ندارد.
+
+> توجه: برای پاسخ‌گویی، متن گفتگو به سرویسی که در تنظیمات انتخاب می‌کنی (مثلاً OpenRouter یا درگاه شخصی Cloudflare) ارسال می‌شود. سیاست نگهداری دادهٔ آن سرویس جدا از ARAZO است.
+
+## ساخت APK آزمایشی شخصی
+از زبانهٔ Actions، گردش کار Android CI را اجرا کن. فایل APK در Artifact خصوصی همان اجرای Workflow قرار می‌گیرد و برای دریافت آن باید به همین مخزن خصوصی وارد شده باشی. فعلاً انتشار عمومی یا Release فعال نیست.
+
+## اتصال سریع با OpenRouter
+1. از سرویس OpenRouter یک API Key شخصی بساز.
+2. در برنامه، دکمهٔ تنظیمات را باز کن.
+3. آدرس را روی این مقدار بگذار:
+   https://openrouter.ai/api/v1/chat/completions
+4. مدل را روی openrouter/free بگذار (مدل‌های رایگان و دسترسی آن‌ها ممکن است تغییر کنند).
+5. API Key را وارد و ذخیره کن.
+
+کلید API در سورس کد یا APK ثابت نشده است. در زمان اجرا با Android Keystore رمزنگاری و روی همان دستگاه نگهداری می‌شود.
+
+## درگاه شخصی Cloudflare Workers AI
+برای اینکه کلید اصلی Cloudflare داخل برنامه نباشد، یک Worker شخصی در پوشهٔ backend/cloudflare-worker قرار داده شده است.
+
+1. یک Worker بساز و فایل backend/cloudflare-worker/src/index.js را به‌عنوان کد آن قرار بده.
+2. در wrangler.toml مقدار CLOUDFLARE_ACCOUNT_ID را با Account ID خودت عوض کن.
+3. برای Worker دو Secret بساز:
+   - CLOUDFLARE_API_TOKEN: توکن API با دسترسی لازم به Workers AI
+   - ARAZO_ACCESS_SECRET: یک رمز تصادفی بلند که خودت انتخاب می‌کنی
+4. Deploy کن.
+5. در ARAZO این مقادیر را وارد کن:
+   - آدرس: https://YOUR-WORKER.workers.dev/v1/chat/completions
+   - مدل: @cf/meta/llama-3.1-8b-instruct
+   - API Key: همان ARAZO_ACCESS_SECRET
+
+در این حالت برنامه فقط رمز دسترسی شخصی Worker را می‌داند و توکن اصلی Cloudflare در سمت Worker باقی می‌ماند. رمز Worker را با کسی به اشتراک نگذار.
+
+## نکات حریم خصوصی
+- گفتگوها در حال حاضر پس از بسته‌شدن برنامه پاک می‌شوند.
+- ARAZO به‌تنهایی حساب کاربری یا سرور ذخیرهٔ گفتگو ندارد.
+- سرویس API انتخاب‌شده درخواست‌ها را دریافت می‌کند؛ پیش از ارسال اطلاعات حساس، سیاست حریم خصوصی همان سرویس را بررسی کن.
+- از قرار دادن کلیدهای API در کد، فایل‌های تنظیمات Git یا Issues خودداری کن.
