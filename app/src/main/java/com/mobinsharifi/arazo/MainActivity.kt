@@ -448,12 +448,14 @@ class MainActivity : Activity() {
                     token = token,
                     destination = destination,
                     onProgress = { value ->
-                        runOnUiThread { updateDownloadProgress(value) }
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) updateDownloadProgress(value)
+                        }
                     },
                     cancellation = updateDownloadCancellation
                 )
                 runOnUiThread {
-                    if (isFinishing || isDestroyed) {
+                    if (isFinishing || isDestroyed || updateDownloadCancellation.isCancelled()) {
                         apk.delete()
                         updateBusy = false
                         updateProgressDialog?.dismiss()

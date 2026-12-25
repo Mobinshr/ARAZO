@@ -4,6 +4,7 @@ import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -121,7 +122,7 @@ internal class ChatScreen(
             setPadding(dp(10), dp(7), dp(8), dp(7))
         }
 
-        messageInput = EditText(this).apply {
+        messageInput = EditText(activity).apply {
             hint = "پیامت رو اینجا بنویس..."
             setHintTextColor(COLOR_HINT)
             setTextColor(COLOR_TEXT)
