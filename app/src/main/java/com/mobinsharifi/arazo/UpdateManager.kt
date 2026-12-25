@@ -142,7 +142,7 @@ internal object UpdateManager {
         val deadline = SystemClock.elapsedRealtime() + TOTAL_DOWNLOAD_TIMEOUT_MS
 
         try {
-            apiConnection = (URL(update.assetApiUrl).openConnection() as HttpURLConnection).apply {
+            val initialConnection = (URL(update.assetApiUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 20_000
                 readTimeout = IDLE_DOWNLOAD_TIMEOUT_MS
@@ -152,22 +152,23 @@ internal object UpdateManager {
                 setRequestProperty("Authorization", "Bearer $token")
                 setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             }
+            apiConnection = initialConnection
 
-            val apiStatus = apiConnection.responseCode
-            val streamConnection = when (apiStatus) {
-                HttpURLConnection.HTTP_OK -> apiConnection
+            val apiStatus = initialConnection.responseCode
+            val streamConnection: HttpURLConnection = when (apiStatus) {
+                HttpURLConnection.HTTP_OK -> initialConnection
                 HttpURLConnection.HTTP_MOVED_TEMP,
                 HttpURLConnection.HTTP_MOVED_PERM,
                 HttpURLConnection.HTTP_SEE_OTHER,
                 307,
                 308 -> {
-                    val location = apiConnection.getHeaderField("Location")
+                    val location = initialConnection.getHeaderField("Location")
                         ?: throw IOException("نشانی امن دانلود APK از گیت‌هاب دریافت نشد.")
                     val redirect = URL(location)
                     if (!isTrustedDownloadHost(redirect)) {
                         throw SecurityException("مسیر تغییرمسیر دانلود APK مورد اعتماد نیست.")
                     }
-                    apiConnection.disconnect()
+                    initialConnection.disconnect()
                     apiConnection = null
                     (redirect.openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
@@ -197,6 +198,7 @@ internal object UpdateManager {
 
             val digest = MessageDigest.getInstance("SHA-256")
             var received = 0L
+            var lastReportedPercent = -1
             streamConnection.inputStream.use { input ->
                 FileOutputStream(partial).use { output ->
                     val buffer = ByteArray(64 * 1024)
@@ -234,7 +236,12 @@ internal object UpdateManager {
                         digest.update(buffer, 0, count)
                         output.write(buffer, 0, count)
                         if (contentLength > 0) {
-                            onProgress((received.toDouble() / contentLength).toFloat().coerceIn(0f, 1f))
+                            val percent = ((received * 100L) / contentLength)
+                                .toInt().coerceIn(0, 100)
+                            if (percent != lastReportedPercent) {
+                                lastReportedPercent = percent
+                                onProgress(percent / 100f)
+                            }
                         }
                     }
                     output.fd.sync()
@@ -287,9 +294,13 @@ internal object UpdateManager {
         if (parts[1] >= 1000 || parts[2] >= 1000) {
             throw IOException("شمارهٔ نسخه برای محاسبهٔ کد نسخه معتبر نیست.")
         }
-        return parts[0].toLong() * 1_000_000L +
+        val versionCode = parts[0].toLong() * 1_000_000L +
             parts[1].toLong() * 1_000L +
             parts[2].toLong()
+        if (versionCode > Int.MAX_VALUE) {
+            throw IOException("کد نسخه از حد مجاز اندروید بیشتر است.")
+        }
+        return versionCode
     }
 
     internal fun extractReleaseNotes(body: String): String {
