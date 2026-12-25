@@ -163,6 +163,27 @@ jobs:
         working-directory: backend/cloudflare-worker
         run: npm test
 
+      - name: Enable KVM for Android emulator (with TCG fallback)
+        if: steps.existing.outputs.exists != 'true'
+        shell: bash
+        run: |
+          if [[ -e /dev/kvm ]]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            for attempt in {1..10}; do
+              if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+                echo "KVM hardware acceleration is available."
+                exit 0
+              fi
+              sleep 1
+            done
+            echo "KVM exists but is not accessible; falling back to TCG."
+          else
+            echo "KVM device is unavailable; falling back to TCG."
+          fi
+          echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
+
       - name: Run Android unit and device tests before release build
         if: steps.existing.outputs.exists != 'true'
         uses: reactivecircus/android-emulator-runner@v2
