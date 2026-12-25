@@ -497,11 +497,11 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("فعال‌سازی به‌روزرسانی داخلی")
             .setMessage(
-                "مخزن ARAZO خصوصی است؛ برای دریافت نسخه‌های جدید، یک توکن Fine-grained فقط‌خواندنی بساز.\\n\\n" +
-                    "۱. در GitHub گزینهٔ Generate new token (fine-grained) را بزن.\\n" +
-                    "۲. Repository access را روی Only select repositories و فقط Mobinshr/ARAZO بگذار.\\n" +
-                    "۳. در Repository permissions، گزینهٔ Contents را روی Read-only قرار بده.\\n" +
-                    "۴. توکن ساخته‌شده را در همین تنظیمات وارد و ذخیره کن.\\n\\n" +
+                "مخزن ARAZO خصوصی است؛ برای دریافت نسخه‌های جدید، یک توکن Fine-grained فقط‌خواندنی بساز.\n\n" +
+                    "۱. در GitHub گزینهٔ Generate new token (fine-grained) را بزن.\n" +
+                    "۲. Repository access را روی Only select repositories و فقط Mobinshr/ARAZO بگذار.\n" +
+                    "۳. در Repository permissions، گزینهٔ Contents را روی Read-only قرار بده.\n" +
+                    "۴. توکن ساخته‌شده را در همین تنظیمات وارد و ذخیره کن.\n\n" +
                     "توکن فقط روی این دستگاه و با Android Keystore رمزنگاری می‌شود. آن را در چت یا مخزن قرار نده."
             )
             .setPositiveButton("ساخت توکن در GitHub") { _, _ ->
