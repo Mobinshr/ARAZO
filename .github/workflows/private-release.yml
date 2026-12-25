@@ -193,11 +193,11 @@ jobs:
           # APK actually supports. Trying API ranges below minSdk makes the
           # verifier reject the artifact even though the signing operation worked.
           if ! VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"; then
-            printf '%s\\n' "$VERIFY_OUTPUT"
+            printf '%s\n' "$VERIFY_OUTPUT"
             echo "::error::apksigner rejected the APK for its supported Android API range."
             exit 1
           fi
-          printf '%s\\n' "$VERIFY_OUTPUT"
+          printf '%s\n' "$VERIFY_OUTPUT"
           if ! grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"; then
             echo "::error::The APK did not verify with the V3 scheme required for Android 10+."
             exit 1
