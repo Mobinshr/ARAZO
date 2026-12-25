@@ -10,6 +10,8 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
@@ -46,6 +48,13 @@ class MainActivity : Activity() {
     private var updateProgressDialog: AlertDialog? = null
     private var updateProgressBar: ProgressBar? = null
     private var updateProgressLabel: TextView? = null
+    private val updateCheckHandler = Handler(Looper.getMainLooper())
+    private val updateCheckRunnable = object : Runnable {
+        override fun run() {
+            maybeCheckForUpdates()
+            updateCheckHandler.postDelayed(this, UPDATE_CHECK_INTERVAL_MS)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,7 +66,10 @@ class MainActivity : Activity() {
         renderWelcome()
         refreshFooter()
         cleanupStaleUpdateFiles()
-        window.decorView.post { maybeCheckForUpdates() }
+        window.decorView.post {
+            maybeCheckForUpdates()
+            updateCheckHandler.postDelayed(updateCheckRunnable, UPDATE_CHECK_INTERVAL_MS)
+        }
     }
 
     private fun createScreen(): View {
@@ -898,6 +910,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        updateCheckHandler.removeCallbacks(updateCheckRunnable)
         networkExecutor.shutdownNow()
         updateCancelRequested = true
         updateExecutor.shutdownNow()
