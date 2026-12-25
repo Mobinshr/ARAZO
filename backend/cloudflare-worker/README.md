@@ -17,7 +17,7 @@ The Worker requires the `ARAZO_RATE_LIMITER` binding declared in `wrangler.toml`
 
 ## Validation and tests
 
-The Worker limits each JSON request to 1 MiB, each message to 256 KiB, and each chat request to 20 text messages. It validates message roles, rejects unsupported content types, applies a 45-second upstream timeout, and fails closed if the rate-limit binding is missing.
+The Worker limits each JSON request to 1 MiB, each message to 256 KiB, each chat request to 20 text messages, and each upstream response to 4 MiB. It validates message roles, rejects unsupported content types, applies a 45-second timeout through the complete upstream response body, and fails closed if the rate-limit binding is missing.
 
 Run the dependency-free tests with `npm test`.
 

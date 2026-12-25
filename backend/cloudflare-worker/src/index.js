@@ -1,6 +1,7 @@
 const MAX_REQUEST_BYTES = 1024 * 1024;
 const MAX_MESSAGE_BYTES = 256 * 1024;
 const MAX_MESSAGES = 20;
+const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 const UPSTREAM_TIMEOUT_MS = 45_000;
 const DEFAULT_MODEL = "@cf/meta/llama-3.1-8b-instruct";
 const UPSTREAM_BASE = "https://api.cloudflare.com/client/v4/accounts/";
@@ -101,6 +102,36 @@ function validateMessages(payload) {
   return payload.messages;
 }
 
+async function readBoundedResponse(response) {
+  if (!response.body) return new Uint8Array(0);
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        try { await reader.cancel(); } catch { /* Stream may already be closed. */ }
+        throw new Error("AI service response exceeds the 4 MiB limit.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch { /* Runtime may already have released it. */ }
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -167,7 +198,10 @@ export default {
         body: JSON.stringify({ model: configuredModel, messages, stream: false }),
         signal: controller.signal
       });
-      return new Response(upstream.body, {
+      // Keep the timeout active until the entire upstream body is read, and
+      // bound it in memory before returning it to the Android client.
+      const responseBytes = await readBoundedResponse(upstream);
+      return new Response(responseBytes, {
         status: upstream.status,
         headers: {
           "Content-Type": upstream.headers.get("Content-Type") || "application/json",

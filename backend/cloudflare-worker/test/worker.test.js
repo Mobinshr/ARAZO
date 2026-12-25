@@ -131,6 +131,22 @@ test("uses the configured Worker model and returns no-store upstream response", 
   assert.ok(forwarded.url.includes(accountId));
 });
 
+test("rejects upstream responses larger than 4 MiB", async () => {
+  const response = await withFetch(
+    async () => new Response("x".repeat(4 * 1024 * 1024 + 1), {
+      status: 200,
+      headers: { "Content-Type": "text/plain" }
+    }),
+    () => worker.fetch(
+      makeRequest(JSON.stringify({ messages: [{ role: "user", content: "Hi" }] })),
+      makeEnv()
+    )
+  );
+  assert.equal(response.status, 502);
+  const body = await response.json();
+  assert.match(body.error.message, /4 MiB/);
+});
+
 test("maps upstream connection failures to 502", async () => {
   const response = await withFetch(
     async () => { throw new Error("network unavailable"); },
