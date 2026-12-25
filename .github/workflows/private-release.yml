@@ -1,0 +1,87 @@
+name: Private Android Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arazo-private-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish private APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid VERSION file: $VERSION"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether this version is already released
+        id: existing
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          if gh release view "\${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release \${{ steps.version.outputs.tag }} already exists; skipping."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up JDK 17
+        if: steps.existing.outputs.exists != 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.9
+        if: steps.existing.outputs.exists != 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Run tests and build APK
+        if: steps.existing.outputs.exists != 'true'
+        run: gradle --no-daemon clean testDebugUnitTest assembleDebug
+
+      - name: Prepare release asset
+        if: steps.existing.outputs.exists != 'true'
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/ARAZO-\${{ steps.version.outputs.version }}-debug.apk"
+
+      - name: Create private GitHub Release
+        if: steps.existing.outputs.exists != 'true'
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          gh release create "\${{ steps.version.outputs.tag }}" \
+            "dist/ARAZO-\${{ steps.version.outputs.version }}-debug.apk#ARAZO-\${{ steps.version.outputs.version }}-debug.apk" \
+            --target "$GITHUB_SHA" \
+            --title "ARAZO \${{ steps.version.outputs.version }}" \
+            --notes "Private personal Android build of ARAZO.
+
+          - Persian RTL text chat
+          - Configurable OpenAI-compatible API endpoint and model
+          - API key protected with Android Keystore
+          - Minimum Android version: 10
+
+          This first build is CI-debug-signed. A persistent personal signing key should be configured before relying on in-place upgrades across future releases."
