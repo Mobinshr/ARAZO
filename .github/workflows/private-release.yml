@@ -63,7 +63,8 @@ jobs:
           ARAZO_KEY_PASSWORD: ${{ secrets.ARAZO_KEY_PASSWORD }}
         run: |
           for name in ARAZO_KEYSTORE_BASE64 ARAZO_KEY_ALIAS ARAZO_STORE_PASSWORD ARAZO_KEY_PASSWORD; do
-            if [[ -z "\${!name}" ]]; then
+            value="$(printenv "$name" || true)"
+            if [[ -z "$value" ]]; then
               echo "Missing required repository secret: $name" >&2
               exit 1
             fi
