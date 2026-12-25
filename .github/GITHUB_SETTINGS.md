@@ -1,0 +1,34 @@
+# تنظیمات مالک مخزن
+
+این مخزن private است. پس از ادغام آماده‌سازی GitHub، این چند گزینه را یک‌بار در تنظیمات حساب بررسی کن.
+
+## قواعد شاخهٔ main
+
+در Settings → Rules → Rulesets یک Branch ruleset بساز:
+
+- نام: Protect main
+- هدف: شاخهٔ main
+- Require a pull request before merging: روشن
+- Require status checks to pass: روشن؛ Android CI / Build and test Android app را انتخاب کن.
+- Block force pushes: روشن
+- Restrict deletions: روشن
+- Require approvals: برای مخزن تک‌نفره خاموش بماند تا خودت پشت تأیید همکار متوقف نشوی.
+- اجازهٔ Squash merge را نگه دار؛ در صورت تمایل Merge commit و Rebase را خاموش کن.
+
+## Actions
+
+در Settings → Actions → General:
+- Default workflow permissions را روی Read repository contents نگه دار.
+- گزینهٔ Allow GitHub Actions to create and approve pull requests لازم نیست.
+- گردش‌کار انتشار مجوز contents: write را فقط در فایل workflow اعلام می‌کند.
+
+## امنیت وابستگی‌ها
+
+در Settings → Advanced Security، در صورت در دسترس بودن برای مخزن:
+- Dependabot alerts را روشن کن.
+- Dependabot security updates را روشن کن.
+- Secret scanning و Push protection را در صورت پشتیبانی طرح/مخزن فعال کن.
+
+## امضای APK
+
+چهار Repository Secret که در docs/RELEASES.md آمده‌اند را بعد از ساخت keystore شخصی اضافه کن. آن‌ها را در فایل یا Issue قرار نده.
