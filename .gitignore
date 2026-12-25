@@ -12,3 +12,10 @@ captures/
 *.jks
 *.keystore
 secrets.properties
+
+# Local Android signing/build outputs
+*.jks.b64
+*.apk
+*.aab
+/dist/
+/keystore/
