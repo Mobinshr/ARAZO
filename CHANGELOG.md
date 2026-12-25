@@ -2,7 +2,7 @@
 
 ## 1.1.2
 - Bound chat input/request sizes and validate message roles; bound private Release metadata reads.
-- Harden the Cloudflare Worker with JSON/schema limits, per-client rate limiting, and upstream timeout handling.
+- Harden the Cloudflare Worker with bounded JSON input/output, schema validation, per-client rate limiting, and a timeout covering the complete upstream response.
 - Split chat view presentation out of MainActivity and add Android API 29 instrumentation coverage.
 - Verify the Mobin Apps certificate fingerprint and V3 signature for the supported Android API range; use the checked-in Gradle Wrapper.
 
