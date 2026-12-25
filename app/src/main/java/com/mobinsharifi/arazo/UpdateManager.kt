@@ -28,6 +28,7 @@ internal object UpdateManager {
         "https://api.github.com/repos/Mobinshr/ARAZO/releases/assets/"
     private const val USER_AGENT = "ARAZO-Android-Updater"
     private const val MAX_APK_BYTES = 100L * 1024L * 1024L
+    private const val MAX_RELEASE_METADATA_BYTES = 2 * 1024 * 1024
     private const val TOTAL_DOWNLOAD_TIMEOUT_MS = 15 * 60 * 1000L
     private const val IDLE_DOWNLOAD_TIMEOUT_MS = 3 * 60 * 1000
 
@@ -338,7 +339,9 @@ internal object UpdateManager {
             if (statusCode !in 200..299) {
                 throw IOException("بررسی نسخه در گیت‌هاب ناموفق بود (HTTP $statusCode).")
             }
-            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            return connection.inputStream.use {
+                HttpResponseReader.readLimitedUtf8(it, MAX_RELEASE_METADATA_BYTES)
+            }
         } finally {
             connection.disconnect()
         }

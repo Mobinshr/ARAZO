@@ -28,6 +28,12 @@ class UpdateManagerTest {
         assertEquals(2_000_003L, UpdateManager.versionCodeForSemver("2.0.3"))
     }
 
+    @Test(expected = java.io.IOException::class)
+    fun rejectsVersionCodesOutsideAndroidRange() { UpdateManager.versionCodeForSemver("1.1000.0") }
+
+    @Test(expected = java.io.IOException::class)
+    fun rejectsAnOverflowingVersionCode() { UpdateManager.versionCodeForSemver("3000.0.0") }
+
     @Test
     fun releaseNotesIncludeOnlyChangesSection() {
         val body = """
