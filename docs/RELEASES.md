@@ -23,11 +23,11 @@ Gradle مقدار versionName و versionCode را از همین فایل است�
 
 گردش‌کار انتشار از همان امضای مشترک پروژه‌های Mobin Apps استفاده می‌کند. تنها یک Repository Actions Secret با نام زیر لازم است:
 
-\`MOBIN_APPS_SIGNING_BUNDLE\`
+`MOBIN_APPS_SIGNING_BUNDLE`
 
 مقدار این Secret باید متن کامل Signing Bundle باشد و چهار بخش را با همین نام‌ها دربر بگیرد؛ نام هر متغیر در یک خط مستقل و مقدار آن در خط یا خطوط بعدی قرار می‌گیرد:
 
-\`\`\`text
+```text
 ANDROID_KEYSTORE_BASE64
 [محتوای کامل Base64 فایل keystore]
 ANDROID_KEYSTORE_PASSWORD
@@ -36,7 +36,7 @@ ANDROID_KEY_ALIAS
 [نام alias کلید]
 ANDROID_KEY_PASSWORD
 [رمز کلید]
-\`\`\`
+```
 
 این چهار بخش باید داخل **یک Secret** قرار بگیرند؛ Secret جداگانه‌ای با نام‌های ARAZO_KEYSTORE_BASE64 یا ARAZO_KEY_ALIAS و مانند آن لازم نیست. مقدار واقعی keystore یا رمزها را در Git، Issue، Pull Request، پیام یا لاگ قرار نده.
 
