@@ -189,20 +189,19 @@ jobs:
           APK="$APK_PATH"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
 
-          # Verify each signature scheme over an SDK range where that scheme
-          # is the newest platform-supported scheme. Verifying only at API 29
-          # reports V3 as active and V1/V2 as false, even when they are present.
-          V1_OUTPUT="$("$APKSIGNER" verify --verbose --min-sdk-version 1 --max-sdk-version 23 "$APK" 2>&1)"
-          echo "$V1_OUTPUT"
-          grep -F "Verified using v1 scheme (JAR signing): true" <<< "$V1_OUTPUT"
-
-          V2_OUTPUT="$("$APKSIGNER" verify --verbose --min-sdk-version 24 --max-sdk-version 27 "$APK" 2>&1)"
-          echo "$V2_OUTPUT"
-          grep -F "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$V2_OUTPUT"
-
-          V3_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs --min-sdk-version 28 --max-sdk-version 32 "$APK" 2>&1)"
-          echo "$V3_OUTPUT"
-          grep -F "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$V3_OUTPUT"
+          # This app declares minSdk 29. Verify only the Android versions the
+          # APK actually supports. Trying API ranges below minSdk makes the
+          # verifier reject the artifact even though the signing operation worked.
+          if ! VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"; then
+            printf '%s\\n' "$VERIFY_OUTPUT"
+            echo "::error::apksigner rejected the APK for its supported Android API range."
+            exit 1
+          fi
+          printf '%s\\n' "$VERIFY_OUTPUT"
+          if ! grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"; then
+            echo "::error::The APK did not verify with the V3 scheme required for Android 10+."
+            exit 1
+          fi
 
           KEY_SHA1="$(keytool -list -v \
             -keystore "$ANDROID_KEYSTORE_PATH" \
