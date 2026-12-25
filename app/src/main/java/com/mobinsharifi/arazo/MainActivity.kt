@@ -41,7 +41,7 @@ class MainActivity : Activity() {
     private val updateExecutor = Executors.newSingleThreadExecutor()
     private var isSending = false
     private var updateBusy = false
-    private val updateCancelRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val updateDownloadCancellation = UpdateDownloadCancellation()
     private var pendingInstallAfterPermission = false
     private var downloadedUpdateApk: File? = null
     private var updateProgressDialog: AlertDialog? = null
@@ -433,7 +433,7 @@ class MainActivity : Activity() {
         }
 
         updateBusy = true
-        updateCancelRequested.set(false)
+        updateDownloadCancellation.reset()
         showUpdateDownloadProgress(update)
 
         val destination = File(
@@ -450,7 +450,7 @@ class MainActivity : Activity() {
                     onProgress = { value ->
                         runOnUiThread { updateDownloadProgress(value) }
                     },
-                    isCancelled = { updateCancelRequested.get() }
+                    cancellation = updateDownloadCancellation
                 )
                 runOnUiThread {
                     if (isFinishing || isDestroyed) {
@@ -474,7 +474,7 @@ class MainActivity : Activity() {
                     updateBusy = false
                     updateProgressDialog?.dismiss()
                     updateProgressDialog = null
-                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (isFinishing || isDestroyed || updateDownloadCancellation.isCancelled()) return@runOnUiThread
                     Toast.makeText(
                         this,
                         error.localizedMessage ?: "دانلود یا بررسی APK ناموفق بود.",
@@ -518,7 +518,7 @@ class MainActivity : Activity() {
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-                updateCancelRequested.set(true)
+                updateDownloadCancellation.cancel()
                 updateProgressLabel?.text = "در حال لغو دانلود…"
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
             }
@@ -674,7 +674,9 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         updateCheckHandler.removeCallbacks(updateCheckRunnable)
         networkExecutor.shutdownNow()
-        updateCancelRequested.set(true)
+        updateDownloadCancellation.cancel()
+        updateProgressDialog?.dismiss()
+        updateProgressDialog = null
         updateExecutor.shutdownNow()
         super.onDestroy()
     }
