@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+- Replace the launcher artwork with the exact original 1536×1536 WebP asset, preserving the original file bytes and resolution.
+- Retain the successful Mobin Apps signing verification for supported Android versions.
+
 ## 1.1.0
 - Add an in-app updater for stable releases in the private ARAZO repository, with manual checks and automatic checks every six hours.
 - Store the repository-scoped, read-only GitHub token encrypted with Android Keystore.
