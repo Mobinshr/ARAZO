@@ -58,7 +58,7 @@ ARAZO خودش مدل هوش مصنوعی میزبانی نمی‌کند؛ مت�
 3. تغییرات برنامه را در Pull Request ادغام کن.
 4. پس از Push به main، گردش‌کار **Private Android Release** تست‌ها را اجرا، APK را با امضای مشترک Mobin Apps (V1/V2/V3) امضا و Release خصوصی را با یک APK می‌سازد.
 
-گردش‌کار انتشار از یک Repository Secret با نام \`MOBIN_APPS_SIGNING_BUNDLE\` استفاده می‌کند؛ همان Signing Bundle مشترکی که برای پروژه‌های دیگر Mobin Apps ثبت شده است. Secretهای قدیمی و جداگانهٔ مخصوص ARAZO لازم نیستند. قالب دقیق Bundle در docs/RELEASES.md آمده است.
+گردش‌کار انتشار از یک Repository Secret با نام `MOBIN_APPS_SIGNING_BUNDLE` استفاده می‌کند؛ همان Signing Bundle مشترکی که برای پروژه‌های دیگر Mobin Apps ثبت شده است. Secretهای قدیمی و جداگانهٔ مخصوص ARAZO لازم نیستند. قالب دقیق Bundle در docs/RELEASES.md آمده است.
 
 ## حریم خصوصی و امنیت
 
