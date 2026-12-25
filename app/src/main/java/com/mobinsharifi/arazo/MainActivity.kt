@@ -471,8 +471,8 @@ class MainActivity : Activity() {
                     modelInput.error = "نام مدل را وارد کن."
                     return@setOnClickListener
                 }
-                if (apiKey.isBlank()) {
-                    keyInput.error = "کلید اتصال را وارد کن."
+                if (apiKey.isBlank() && githubReadToken.isBlank()) {
+                    keyInput.error = "برای ذخیره، حداقل API Key یا توکن GitHub را وارد کن."
                     return@setOnClickListener
                 }
 
