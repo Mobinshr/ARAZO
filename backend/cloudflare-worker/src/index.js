@@ -30,6 +30,8 @@ class RequestBodyError extends Error {
   }
 }
 
+class UpstreamResponseTooLargeError extends Error {}
+
 async function readBoundedJson(request) {
   const declaredLength = request.headers.get("Content-Length");
   if (declaredLength !== null) {
@@ -115,7 +117,7 @@ async function readBoundedResponse(response) {
       total += value.byteLength;
       if (total > MAX_RESPONSE_BYTES) {
         try { await reader.cancel(); } catch { /* Stream may already be closed. */ }
-        throw new Error("AI service response exceeds the 4 MiB limit.");
+        throw new UpstreamResponseTooLargeError("AI service response exceeds the 4 MiB limit.");
       }
       chunks.push(value);
     }
@@ -208,7 +210,10 @@ export default {
           "Cache-Control": "no-store"
         }
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof UpstreamResponseTooLargeError) {
+        return jsonError(error.message, 502);
+      }
       const timedOut = controller.signal.aborted && !request.signal.aborted;
       return jsonError(
         timedOut ? "The AI service timed out." : "The AI service could not be reached.",
