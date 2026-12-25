@@ -1,8 +1,9 @@
 # Changelog
 
 ## 1.1.1
-- Replace the launcher artwork with the exact original 1536×1536 WebP asset, preserving the original file bytes and resolution.
-- Retain the successful Mobin Apps signing verification for supported Android versions.
+- Handle system-bar, display-cutout, and keyboard insets so the interface remains usable with Android 15+ edge-to-edge enforcement.
+- Limit chat API response bodies to 4 MiB to avoid unbounded memory use when an upstream service returns an unexpectedly large response.
+- Keep the shared Mobin Apps signing certificate and V1/V2/V3 release verification unchanged.
 
 ## 1.1.0
 - Add an in-app updater for stable releases in the private ARAZO repository, with manual checks and automatic checks every six hours.
