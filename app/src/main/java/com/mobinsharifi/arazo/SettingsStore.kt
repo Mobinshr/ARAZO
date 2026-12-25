@@ -36,7 +36,12 @@ class SettingsStore(context: Context) {
         val editor = preferences.edit()
             .putString(KEY_ENDPOINT, endpoint.trim())
             .putString(KEY_MODEL, model.trim())
-            .putString(KEY_API_KEY, encrypt(apiKey.trim()))
+
+        if (apiKey.isBlank()) {
+            editor.remove(KEY_API_KEY)
+        } else {
+            editor.putString(KEY_API_KEY, encrypt(apiKey.trim()))
+        }
 
         if (githubReadToken.isBlank()) {
             editor.remove(KEY_GITHUB_READ_TOKEN)
