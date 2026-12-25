@@ -7,6 +7,10 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 class ApiClient(private val settings: ApiSettings) {
+    private companion object {
+        const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+    }
+
 
     fun send(messages: List<ChatMessage>): String {
         if (settings.apiKey.isBlank()) {
@@ -48,8 +52,8 @@ class ApiClient(private val settings: ApiSettings) {
                 connection.errorStream
             }
 
-            val responseBody = responseStream?.bufferedReader(Charsets.UTF_8)?.use {
-                it.readText()
+            val responseBody = responseStream?.use {
+                HttpResponseReader.readLimitedUtf8(it, MAX_RESPONSE_BYTES)
             }.orEmpty()
 
             if (statusCode !in 200..299) {
