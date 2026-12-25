@@ -12,6 +12,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -113,9 +114,9 @@ class MainActivity : Activity() {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             setPadding(dp(2), dp(12), dp(2), dp(18))
         }
-        chatScroll.addView(messageContainer, ScrollView.LayoutParams(
-            ScrollView.LayoutParams.MATCH_PARENT,
-            ScrollView.LayoutParams.WRAP_CONTENT
+        chatScroll.addView(messageContainer, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT
         ))
         root.addView(chatScroll, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -286,8 +287,8 @@ class MainActivity : Activity() {
 
     private fun sendMessage() {
         if (isSending) return
-        val text = messageInput.text?.toString()?.trim().orEmpty()
-        if (text.isBlank()) return
+        val userText = messageInput.text?.toString()?.trim().orEmpty()
+        if (userText.isBlank()) return
 
         val settings = settingsStore.load()
         if (settings.apiKey.isBlank()) {
@@ -297,7 +298,7 @@ class MainActivity : Activity() {
         }
 
         if (chatHistory.isEmpty()) messageContainer.removeAllViews()
-        val userMessage = ChatMessage("user", text)
+        val userMessage = ChatMessage("user", userText)
         chatHistory.add(userMessage)
         addMessage(userMessage)
         messageInput.setText("")
@@ -442,7 +443,7 @@ class MainActivity : Activity() {
             setTextColor(COLOR_TEXT)
             setHintTextColor(COLOR_HINT)
             textSize = 13f
-            singleLine = true
+            setSingleLine(true)
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
             setPadding(dp(12), dp(10), dp(12), dp(10))
