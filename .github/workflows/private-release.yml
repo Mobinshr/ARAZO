@@ -138,3 +138,27 @@ jobs:
             --title "ARAZO $VERSION" \
             --notes-file dist/release-notes.md \
             --latest
+
+      - name: Keep only the latest four published releases
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          OLD_TAGS="$(gh release list \
+            --limit 100 \
+            --exclude-drafts \
+            --order asc \
+            --json tagName \
+            --jq '.[0:-4][].tagName')"
+
+          if [[ -z "$OLD_TAGS" ]]; then
+            echo "Four or fewer published releases; nothing to delete."
+            exit 0
+          fi
+
+          while IFS= read -r tag; do
+            [[ -n "$tag" ]] || continue
+            echo "Deleting old release and tag: $tag"
+            gh release delete "$tag" --yes --cleanup-tag
+          done <<< "$OLD_TAGS"
