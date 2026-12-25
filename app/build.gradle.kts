@@ -14,17 +14,6 @@ val appVersionCode = versionParts[0].toLong() * 1_000_000L +
     versionParts[2].toLong()
 require(appVersionCode <= Int.MAX_VALUE) { "VERSION is too large for Android versionCode." }
 
-val releaseKeystorePath = providers.environmentVariable("ARAZO_KEYSTORE_PATH").orNull
-val releaseStorePassword = providers.environmentVariable("ARAZO_STORE_PASSWORD").orNull
-val releaseKeyAlias = providers.environmentVariable("ARAZO_KEY_ALIAS").orNull
-val releaseKeyPassword = providers.environmentVariable("ARAZO_KEY_PASSWORD").orNull
-val releaseSigningReady = listOf(
-    releaseKeystorePath,
-    releaseStorePassword,
-    releaseKeyAlias,
-    releaseKeyPassword
-).all { !it.isNullOrBlank() }
-
 android {
     namespace = "com.mobinsharifi.arazo"
     compileSdk = 35
@@ -38,17 +27,6 @@ android {
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
 
-    signingConfigs {
-        if (releaseSigningReady) {
-            create("privateRelease") {
-                storeFile = file(requireNotNull(releaseKeystorePath))
-                storePassword = releaseStorePassword
-                keyAlias = releaseKeyAlias
-                keyPassword = releaseKeyPassword
-            }
-        }
-    }
-
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -56,9 +34,6 @@ android {
         }
         release {
             isMinifyEnabled = false
-            if (releaseSigningReady) {
-                signingConfig = signingConfigs.getByName("privateRelease")
-            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
