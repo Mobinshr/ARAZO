@@ -49,8 +49,13 @@ jobs:
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Run unit tests and build debug APK
-        run: gradle --no-daemon clean testDebugUnitTest assembleDebug
+      - name: Run unit tests and build debug plus unsigned release APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon clean testDebugUnitTest assembleDebug assembleRelease
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
 
       - name: Upload private debug APK artifact
         uses: actions/upload-artifact@v6

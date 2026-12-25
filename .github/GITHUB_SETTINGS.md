@@ -31,4 +31,6 @@
 
 ## امضای APK
 
-چهار Repository Secret که در docs/RELEASES.md آمده‌اند را بعد از ساخت keystore شخصی اضافه کن. آن‌ها را در فایل یا Issue قرار نده.
+در Settings → Secrets and variables → Actions باید یک Repository Secret با نام `MOBIN_APPS_SIGNING_BUNDLE` موجود باشد. مقدار آن باید Signing Bundle کامل مشترک Mobin Apps باشد و چهار بخش `ANDROID_KEYSTORE_BASE64`، `ANDROID_KEYSTORE_PASSWORD`، `ANDROID_KEY_ALIAS` و `ANDROID_KEY_PASSWORD` را دربر بگیرد.
+
+برای این مخزن Secretهای جداگانهٔ ARAZO لازم نیست. مقدار Secret، keystore یا رمزها را در فایل‌های مخزن، Issue یا لاگ قرار نده.
