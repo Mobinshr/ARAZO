@@ -26,6 +26,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -59,10 +62,17 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settingsStore = SettingsStore(this)
-        window.statusBarColor = COLOR_BACKGROUND
-        window.navigationBarColor = COLOR_BACKGROUND
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        setContentView(createScreen())
+        val screen = createScreen()
+        setContentView(screen)
+        applyWindowInsets(screen)
         renderWelcome()
         refreshFooter()
         cleanupStaleUpdateFiles()
@@ -70,6 +80,28 @@ class MainActivity : Activity() {
             maybeCheckForUpdates()
             updateCheckHandler.postDelayed(updateCheckRunnable, UPDATE_CHECK_INTERVAL_MS)
         }
+    }
+
+    private fun applyWindowInsets(root: View) {
+        val baseLeft = root.paddingLeft
+        val baseTop = root.paddingTop
+        val baseRight = root.paddingRight
+        val baseBottom = root.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val displayCutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+
+            view.setPadding(
+                baseLeft + maxOf(systemBars.left, displayCutout.left),
+                baseTop + maxOf(systemBars.top, displayCutout.top),
+                baseRight + maxOf(systemBars.right, displayCutout.right),
+                baseBottom + maxOf(systemBars.bottom, displayCutout.bottom, ime.bottom)
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
     }
 
     private fun createScreen(): View {
