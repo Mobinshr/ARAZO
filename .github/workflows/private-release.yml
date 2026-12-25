@@ -45,30 +45,14 @@ jobs:
       - name: Check whether this version is already released
         id: existing
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: \${{ github.token }}
         run: |
-          if gh release view "${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
+          if gh release view "\${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Release ${{ steps.version.outputs.tag }} already exists; skipping."
+            echo "Release \${{ steps.version.outputs.tag }} already exists; skipping."
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Validate persistent release signing secrets
-        if: steps.existing.outputs.exists != 'true'
-        env:
-          ARAZO_KEYSTORE_BASE64: ${{ secrets.ARAZO_KEYSTORE_BASE64 }}
-          ARAZO_KEY_ALIAS: ${{ secrets.ARAZO_KEY_ALIAS }}
-          ARAZO_STORE_PASSWORD: ${{ secrets.ARAZO_STORE_PASSWORD }}
-          ARAZO_KEY_PASSWORD: ${{ secrets.ARAZO_KEY_PASSWORD }}
-        run: |
-          for name in ARAZO_KEYSTORE_BASE64 ARAZO_KEY_ALIAS ARAZO_STORE_PASSWORD ARAZO_KEY_PASSWORD; do
-            value="$(printenv "$name" || true)"
-            if [[ -z "$value" ]]; then
-              echo "Missing required repository secret: $name" >&2
-              exit 1
-            fi
-          done
 
       - name: Set up JDK 17
         if: steps.existing.outputs.exists != 'true'
@@ -77,39 +61,155 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Restore permanent Mobin Apps signing bundle
+        if: steps.existing.outputs.exists != 'true'
+        env:
+          MOBIN_APPS_SIGNING_BUNDLE: \${{ secrets.MOBIN_APPS_SIGNING_BUNDLE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64
+          import binascii
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          bundle = os.environ.get("MOBIN_APPS_SIGNING_BUNDLE", "")
+          if not bundle.strip():
+              raise SystemExit("Missing MOBIN_APPS_SIGNING_BUNDLE repository secret.")
+
+          headers = re.compile(
+              r"(?m)^[ \t]*(ANDROID_KEYSTORE_BASE64|ANDROID_KEYSTORE_PASSWORD|ANDROID_KEY_ALIAS|ANDROID_KEY_PASSWORD)[ \t]*$"
+          )
+
+          def read_value(name):
+              current = re.search(rf"(?m)^[ \t]*{re.escape(name)}[ \t]*$", bundle)
+              if not current:
+                  raise SystemExit(f"Signing bundle is missing {name}.")
+              start = current.end()
+              if bundle[start:start + 2] == "\r\n":
+                  start += 2
+              elif bundle[start:start + 1] == "\n":
+                  start += 1
+              following = headers.search(bundle, start)
+              end = following.start() if following else len(bundle)
+              value = bundle[start:end].strip()
+              if not value:
+                  raise SystemExit(f"Signing bundle has an empty {name}.")
+              return value
+
+          encoded = re.sub(r"\s+", "", read_value("ANDROID_KEYSTORE_BASE64"))
+          try:
+              keystore = base64.b64decode(encoded, validate=True)
+          except (binascii.Error, ValueError):
+              raise SystemExit("ANDROID_KEYSTORE_BASE64 is not valid Base64.") from None
+          if not keystore:
+              raise SystemExit("Decoded Android keystore is empty.")
+
+          path = Path(os.environ["RUNNER_TEMP"]) / "mobin-apps-release.jks"
+          path.write_bytes(keystore)
+          path.chmod(0o600)
+
+          values = {
+              "ANDROID_KEYSTORE_PATH": str(path),
+              "ANDROID_KEYSTORE_PASSWORD": read_value("ANDROID_KEYSTORE_PASSWORD"),
+              "ANDROID_KEY_ALIAS": read_value("ANDROID_KEY_ALIAS"),
+              "ANDROID_KEY_PASSWORD": read_value("ANDROID_KEY_PASSWORD"),
+          }
+          if any("\n" in value or "\r" in value for value in values.values()):
+              raise SystemExit("Signing bundle values must be single-line values.")
+
+          validation = subprocess.run(
+              [
+                  "keytool", "-list", "-keystore", str(path),
+                  "-storepass", values["ANDROID_KEYSTORE_PASSWORD"],
+                  "-alias", values["ANDROID_KEY_ALIAS"],
+              ],
+              stdout=subprocess.DEVNULL,
+              stderr=subprocess.DEVNULL,
+              check=False,
+          )
+          if validation.returncode != 0:
+              raise SystemExit("Keystore validation failed. Check the bundle's store password and key alias.")
+
+          for name in ("ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_PASSWORD"):
+              print(f"::add-mask::{values[name]}")
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              for key, value in values.items():
+                  env_file.write(f"{key}={value}\n")
+
+          print("Mobin Apps signing bundle parsed and keystore validated.")
+          PY
+
       - name: Set up Gradle 8.9
         if: steps.existing.outputs.exists != 'true'
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.9"
 
-      - name: Prepare release signing key
+      - name: Run tests and build unsigned release APK
         if: steps.existing.outputs.exists != 'true'
-        env:
-          ARAZO_KEYSTORE_BASE64: ${{ secrets.ARAZO_KEYSTORE_BASE64 }}
         run: |
-          KEYSTORE_PATH="$RUNNER_TEMP/arazo-release.jks"
-          printf '%s' "$ARAZO_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-          test -s "$KEYSTORE_PATH"
-          echo "ARAZO_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
-
-      - name: Run tests and build signed release APK
-        if: steps.existing.outputs.exists != 'true'
-        env:
-          ARAZO_STORE_PASSWORD: ${{ secrets.ARAZO_STORE_PASSWORD }}
-          ARAZO_KEY_ALIAS: ${{ secrets.ARAZO_KEY_ALIAS }}
-          ARAZO_KEY_PASSWORD: ${{ secrets.ARAZO_KEY_PASSWORD }}
-        run: |
+          set -euo pipefail
           gradle --no-daemon clean testDebugUnitTest assembleRelease
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Apply permanent Mobin Apps V1/V2/V3 signature
+        if: steps.existing.outputs.exists != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          SIGNED_APK="$RUNNER_TEMP/ARAZO-signed.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" sign \
+            --ks "$ANDROID_KEYSTORE_PATH" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --min-sdk-version 29 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$SIGNED_APK" \
+            "$APK"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/ARAZO-${{ steps.version.outputs.version }}.apk"
+          cp "$SIGNED_APK" "dist/ARAZO-\${{ steps.version.outputs.version }}.apk"
+          echo "APK_PATH=dist/ARAZO-\${{ steps.version.outputs.version }}.apk" >> "$GITHUB_ENV"
+
+      - name: Verify Mobin Apps signing certificate and signature schemes
+        if: steps.existing.outputs.exists != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$APK_PATH"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs --min-sdk-version 29 "$APK" 2>&1)"
+          echo "$VERIFY_OUTPUT"
+          grep -F "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY_OUTPUT"
+          grep -F "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
+          grep -F "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"
+
+          KEY_SHA1="$(keytool -list -v \
+            -keystore "$ANDROID_KEYSTORE_PATH" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" 2>/dev/null |
+            awk -F': ' '/SHA1: / { gsub(":", "", $2); print toupper($2); exit }')"
+          APK_SHA1="$(awk '/Signer #1 certificate SHA-1 digest:/ { gsub(":", "", $NF); print toupper($NF); exit }' <<< "$VERIFY_OUTPUT")"
+          test -n "$KEY_SHA1"
+          test "$APK_SHA1" = "$KEY_SHA1"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "sdkVersion:'29'"
+          echo "ARAZO APK uses the shared Mobin Apps certificate with verified V1, V2, and V3 signatures."
 
       - name: Prepare release notes and checksum
         if: steps.existing.outputs.exists != 'true'
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: \${{ steps.version.outputs.version }}
         run: |
-          APK_PATH="dist/ARAZO-$VERSION.apk"
           SHA256="$(sha256sum "$APK_PATH" | cut -d ' ' -f 1)"
           {
             echo "Private personal Android build of ARAZO."
@@ -119,17 +219,16 @@ jobs:
             echo "- Persian RTL text chat"
             echo "- Configurable OpenAI-compatible API endpoint and model"
             echo "- API key protected with Android Keystore"
-            echo "- Signed with the personal ARAZO release key."
+            echo "- Signed with the shared Mobin Apps V1/V2/V3 release certificate."
             echo
             echo "SHA-256: $SHA256"
           } > dist/release-notes.md
-          echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
 
       - name: Create private GitHub Release
         if: steps.existing.outputs.exists != 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: \${{ github.token }}
+          VERSION: \${{ steps.version.outputs.version }}
         run: |
           APK_NAME="$(basename "$APK_PATH")"
           gh release create "v$VERSION" \
@@ -142,7 +241,7 @@ jobs:
       - name: Keep only the latest four published releases
         if: success()
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: \${{ github.token }}
         shell: bash
         run: |
           OLD_TAGS="$(gh release list \
