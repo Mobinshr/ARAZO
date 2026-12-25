@@ -1,3 +1,25 @@
+val appVersion = rootProject.file("VERSION").readText().trim()
+val versionParts = appVersion.split(".").map { it.toIntOrNull() ?: error("VERSION must use MAJOR.MINOR.PATCH.") }
+require(versionParts.size == 3) { "VERSION must use MAJOR.MINOR.PATCH." }
+require(versionParts.all { it >= 0 } && versionParts[1] < 1000 && versionParts[2] < 1000) {
+    "VERSION must contain non-negative numbers and MINOR/PATCH values below 1000."
+}
+val appVersionCode = versionParts[0].toLong() * 1_000_000L +
+    versionParts[1].toLong() * 1_000L +
+    versionParts[2].toLong()
+require(appVersionCode <= Int.MAX_VALUE) { "VERSION is too large for Android versionCode." }
+
+val releaseKeystorePath = providers.environmentVariable("ARAZO_KEYSTORE_PATH").orNull
+val releaseStorePassword = providers.environmentVariable("ARAZO_STORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("ARAZO_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("ARAZO_KEY_PASSWORD").orNull
+val releaseSigningReady = listOf(
+    releaseKeystorePath,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,10 +33,20 @@ android {
         applicationId = "com.mobinsharifi.arazo"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
-
+        versionCode = appVersionCode.toInt()
+        versionName = appVersion
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
+    }
+
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("privateRelease") {
+                storeFile = file(requireNotNull(releaseKeystorePath))
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -24,6 +56,9 @@ android {
         }
         release {
             isMinifyEnabled = false
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("privateRelease")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
