@@ -1,0 +1,22 @@
+name: پیشنهاد قابلیت
+description: پیشنهاد بهبود برای ARAZO
+title: "[FEATURE] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: چه نیازی را برطرف می‌کند؟
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: پیشنهاد
+      description: قابلیت پیشنهادی را توضیح بده.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: گزینه‌های جایگزین
