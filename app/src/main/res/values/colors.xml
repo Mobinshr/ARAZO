@@ -2,4 +2,5 @@
 <resources>
     <color name="brand_background">#0A0E18</color>
     <color name="brand_accent">#7060FF</color>
+    <color name="launcher_background">#010007</color>
 </resources>

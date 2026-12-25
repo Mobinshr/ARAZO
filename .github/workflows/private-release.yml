@@ -205,23 +205,55 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "sdkVersion:'29'"
           echo "ARAZO APK uses the shared Mobin Apps certificate with verified V1, V2, and V3 signatures."
 
-      - name: Prepare release notes and checksum
+      - name: Prepare release notes and updater metadata
         if: steps.existing.outputs.exists != 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
         run: |
+          set -euo pipefail
+          VERSION_CODE="$(python3 - "$VERSION" <<'PY'
+          import sys
+          parts = [int(value) for value in sys.argv[1].split(".")]
+          if len(parts) != 3 or parts[1] >= 1000 or parts[2] >= 1000:
+              raise SystemExit("VERSION cannot be converted to the app versionCode.")
+          print(parts[0] * 1_000_000 + parts[1] * 1_000 + parts[2])
+          PY
+          )"
+          PACKAGE_NAME="com.mobinsharifi.arazo"
+          APK_NAME="$(basename "$APK_PATH")"
           SHA256="$(sha256sum "$APK_PATH" | cut -d ' ' -f 1)"
+
+          python3 - "$VERSION" > dist/changes.md <<'PY'
+          import sys
+          from pathlib import Path
+
+          version = sys.argv[1]
+          lines = Path("CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+          heading = f"## {version}"
+          try:
+              start = lines.index(heading) + 1
+          except ValueError:
+              raise SystemExit(f"CHANGELOG.md must contain an exact {heading} section.")
+          end = next((index for index in range(start, len(lines)) if lines[index].startswith("## ")), len(lines))
+          section = [line for line in lines[start:end] if line.strip()]
+          if not any(line.lstrip().startswith(("-", "*")) for line in section):
+              raise SystemExit(f"The {heading} section must contain at least one change.")
+          print("\n".join(section))
+          PY
+
           {
-            echo "Private personal Android build of ARAZO."
+            echo "## Changes"
+            cat dist/changes.md
             echo
-            echo "- Version: $VERSION"
-            echo "- Minimum Android version: 10 (API 29)"
-            echo "- Persian RTL text chat"
-            echo "- Configurable OpenAI-compatible API endpoint and model"
-            echo "- API key protected with Android Keystore"
-            echo "- Signed with the shared Mobin Apps V1/V2/V3 release certificate."
-            echo
+            echo "## Release metadata"
+            echo "App version: $VERSION"
+            echo "Version code: $VERSION_CODE"
+            echo "Package: $PACKAGE_NAME"
+            echo "APK file: $APK_NAME"
+            echo "Minimum Android: 10 (API 29)"
             echo "SHA-256: $SHA256"
+            echo "Signature: Mobin Apps V1/V2/V3"
           } > dist/release-notes.md
 
       - name: Create private GitHub Release
