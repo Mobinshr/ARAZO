@@ -4,7 +4,7 @@
 
 ## قواعد شاخهٔ main
 
-در Settings → Rules → Rulesets یک Branch ruleset بساز:
+در Settings → Rules → Rulesets یک Branch ruleset بساز. بررسی فعلی API برای مخزن خصوصی خطای 403 با پیام نیاز به GitHub Pro برگرداند؛ بنابراین این بخش روی طرح فعلی قابل اعمال نبود. مخزن را برای دور زدن این محدودیت عمومی نکن. تا زمان ارتقا به Pro، Pull Request و CI را به‌صورت دستی رعایت کن:
 
 - نام: Protect main
 - هدف: شاخهٔ main
