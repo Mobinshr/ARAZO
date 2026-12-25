@@ -253,10 +253,21 @@ jobs:
           APK_SHA1="$(printf '%s\n' "$VERIFY_OUTPUT" | awk '/Signer #1 certificate SHA-1 digest:/ { print $NF; exit }' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
           APK_SHA256="$(printf '%s\n' "$VERIFY_OUTPUT" | awk '/Signer #1 certificate SHA-256 digest:/ { print $NF; exit }' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
 
-          test "$KEY_SHA1" = "$EXPECTED_SHA1"
-          test "$APK_SHA1" = "$EXPECTED_SHA1"
-          test "$KEY_SHA256" = "$EXPECTED_SHA256"
-          test "$APK_SHA256" = "$EXPECTED_SHA256"
+          check_fingerprint() {
+            local label="$1"
+            local actual="$2"
+            local expected="$3"
+            if [[ -z "$actual" || "$actual" != "$expected" ]]; then
+              echo "::error::$label mismatch (expected $expected; received ${actual:-missing})."
+              exit 1
+            fi
+            echo "$label verified."
+          }
+
+          check_fingerprint "Keystore SHA-1" "$KEY_SHA1" "$EXPECTED_SHA1"
+          check_fingerprint "APK certificate SHA-1" "$APK_SHA1" "$EXPECTED_SHA1"
+          check_fingerprint "Keystore SHA-256" "$KEY_SHA256" "$EXPECTED_SHA256"
+          check_fingerprint "APK certificate SHA-256" "$APK_SHA256" "$EXPECTED_SHA256"
 
           VERSION="$(tr -d '[:space:]' < VERSION)"
           VERSION_CODE="$(python3 - "$VERSION" <<'PY'
@@ -266,10 +277,28 @@ jobs:
           PY
           )"
           BADGING="$("$AAPT" dump badging "$APK")"
-          grep -F "package: name='com.mobinsharifi.arazo'" <<< "$BADGING"
-          grep -F "versionCode='$VERSION_CODE' versionName='$VERSION'" <<< "$BADGING"
-          grep -F "sdkVersion:'29'" <<< "$BADGING"
-          grep -F "targetSdkVersion:'35'" <<< "$BADGING"
+          PACKAGE_LINE="$(grep -m1 '^package: ' <<< "$BADGING" || true)"
+          SDK_LINE="$(grep -m1 '^sdkVersion:' <<< "$BADGING" || true)"
+          TARGET_SDK_LINE="$(grep -m1 '^targetSdkVersion:' <<< "$BADGING" || true)"
+          echo "APK package metadata: ${PACKAGE_LINE:-missing}"
+          echo "APK minimum SDK metadata: ${SDK_LINE:-missing}"
+          echo "APK target SDK metadata: ${TARGET_SDK_LINE:-missing}"
+
+          require_metadata() {
+            local expected="$1"
+            local actual="$2"
+            local label="$3"
+            if [[ "$actual" != *"$expected"* ]]; then
+              echo "::error::APK $label mismatch (expected substring: $expected)."
+              exit 1
+            fi
+            echo "APK $label verified."
+          }
+
+          require_metadata "name='com.mobinsharifi.arazo'" "$PACKAGE_LINE" "application ID"
+          require_metadata "versionCode='$VERSION_CODE' versionName='$VERSION'" "$PACKAGE_LINE" "version"
+          require_metadata "sdkVersion:'29'" "$SDK_LINE" "minimum Android version"
+          require_metadata "targetSdkVersion:'35'" "$TARGET_SDK_LINE" "target Android version"
           echo "Mobin Apps certificate fingerprint and V3 verification for Android API 29+ passed."
 
       - name: Prepare release notes and updater metadata
