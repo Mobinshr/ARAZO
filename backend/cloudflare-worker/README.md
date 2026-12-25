@@ -13,7 +13,7 @@ For local development, copy \`.dev.vars.example\` to \`.dev.vars\` and replace b
 
 ## Rate limiting
 
-The Worker requires the \`ARAZO_RATE_LIMITER\` binding declared in \`wrangler.toml\`. It allows 20 requests per minute per client IP and returns HTTP 429 when the threshold is reached. Cloudflare's counters are approximate and maintained per Cloudflare location; they are not a strict global quota.
+The Worker requires the \`ARAZO_RATE_LIMITER\` binding declared in \`wrangler.toml\`. It allows 20 requests per minute per authenticated ARAZO API secret and returns HTTP 429 when the threshold is reached. Cloudflare's counters are approximate and maintained per Cloudflare location; they are not a strict global quota. Using the shared API secret as the key avoids unintentionally throttling unrelated people behind the same mobile carrier NAT.
 
 ## Validation and tests
 

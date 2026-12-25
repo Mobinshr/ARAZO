@@ -119,9 +119,10 @@ export default {
     if (!env.ARAZO_RATE_LIMITER || typeof env.ARAZO_RATE_LIMITER.limit !== "function") {
       return jsonError("The Worker rate-limit binding is not configured.", 503);
     }
-    const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+    // ARAZO is a personal client: use its authenticated shared API secret as
+    // the limiter key so mobile carrier NAT does not throttle unrelated users.
     let rateLimit;
-    try { rateLimit = await env.ARAZO_RATE_LIMITER.limit({ key: clientIp }); }
+    try { rateLimit = await env.ARAZO_RATE_LIMITER.limit({ key: env.ARAZO_ACCESS_SECRET }); }
     catch { return jsonError("Rate limiting is temporarily unavailable.", 503); }
     if (!rateLimit || rateLimit.success !== true) {
       return jsonError("Too many requests. Please try again in one minute.", 429, { "Retry-After": "60" });

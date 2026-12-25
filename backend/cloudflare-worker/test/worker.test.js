@@ -75,7 +75,7 @@ test("rejects requests over the configured rate limit", async () => {
   );
   assert.equal(response.status, 429);
   assert.equal(response.headers.get("Retry-After"), "60");
-  assert.equal(key, "203.0.113.8");
+  assert.equal(key, "a-long-test-secret");
 });
 
 test("rejects request bodies over 1 MiB", async () => {
