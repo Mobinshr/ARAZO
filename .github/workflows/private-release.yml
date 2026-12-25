@@ -45,11 +45,11 @@ jobs:
       - name: Check whether this version is already released
         id: existing
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "\${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
+          if gh release view "${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Release \${{ steps.version.outputs.tag }} already exists; skipping."
+            echo "Release ${{ steps.version.outputs.tag }} already exists; skipping."
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
@@ -64,7 +64,7 @@ jobs:
       - name: Restore permanent Mobin Apps signing bundle
         if: steps.existing.outputs.exists != 'true'
         env:
-          MOBIN_APPS_SIGNING_BUNDLE: \${{ secrets.MOBIN_APPS_SIGNING_BUNDLE }}
+          MOBIN_APPS_SIGNING_BUNDLE: ${{ secrets.MOBIN_APPS_SIGNING_BUNDLE }}
         shell: bash
         run: |
           set -euo pipefail
@@ -178,8 +178,8 @@ jobs:
             --out "$SIGNED_APK" \
             "$APK"
           mkdir -p dist
-          cp "$SIGNED_APK" "dist/ARAZO-\${{ steps.version.outputs.version }}.apk"
-          echo "APK_PATH=dist/ARAZO-\${{ steps.version.outputs.version }}.apk" >> "$GITHUB_ENV"
+          cp "$SIGNED_APK" "dist/ARAZO-${{ steps.version.outputs.version }}.apk"
+          echo "APK_PATH=dist/ARAZO-${{ steps.version.outputs.version }}.apk" >> "$GITHUB_ENV"
 
       - name: Verify Mobin Apps signing certificate and signature schemes
         if: steps.existing.outputs.exists != 'true'
@@ -208,7 +208,7 @@ jobs:
       - name: Prepare release notes and checksum
         if: steps.existing.outputs.exists != 'true'
         env:
-          VERSION: \${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           SHA256="$(sha256sum "$APK_PATH" | cut -d ' ' -f 1)"
           {
@@ -227,8 +227,8 @@ jobs:
       - name: Create private GitHub Release
         if: steps.existing.outputs.exists != 'true'
         env:
-          GH_TOKEN: \${{ github.token }}
-          VERSION: \${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           APK_NAME="$(basename "$APK_PATH")"
           gh release create "v$VERSION" \
@@ -241,7 +241,7 @@ jobs:
       - name: Keep only the latest four published releases
         if: success()
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           OLD_TAGS="$(gh release list \
