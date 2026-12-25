@@ -73,7 +73,7 @@ ARAZO خودش مدل هوش مصنوعی میزبانی نمی‌کند؛ مت�
 ./gradlew --no-daemon clean testDebugUnitTest assembleDebug
 ```
 
-گردش‌کار **Android CI** تست‌های واحد، تست Worker و تست دستگاه Android 10 را اجرا می‌کند و APK را در هر Push به شاخه‌های main/feature/chore، هر Pull Request به main و اجرای دستی انجام می‌دهد. Artifact آزمایشی به مدت 7 روز در همان اجرای خصوصی GitHub Actions نگهداری می‌شود.
+گردش‌کار **Android CI** تست‌های واحد، تست Worker و تست دستگاه Android 10 را اجرا می‌کند و APK را در هر Push به شاخه‌های main/feature/chore/fix، هر Pull Request به main و اجرای دستی انجام می‌دهد. Artifact آزمایشی به مدت 7 روز در همان اجرای خصوصی GitHub Actions نگهداری می‌شود.
 
 ## نسخه‌بندی و انتشار
 
