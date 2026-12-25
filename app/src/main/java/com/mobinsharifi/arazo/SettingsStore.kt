@@ -14,38 +14,55 @@ class SettingsStore(context: Context) {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     fun load(): ApiSettings {
-        val encryptedKey = preferences.getString(KEY_API_KEY, null)
-        val apiKey = if (encryptedKey.isNullOrBlank()) {
-            ""
-        } else {
-            try {
-                decrypt(encryptedKey)
-            } catch (_: Exception) {
-                preferences.edit().remove(KEY_API_KEY).apply()
-                ""
-            }
-        }
+        val apiKey = readEncryptedPreference(KEY_API_KEY)
+        val githubReadToken = readEncryptedPreference(KEY_GITHUB_READ_TOKEN)
 
         return ApiSettings(
             endpoint = preferences.getString(KEY_ENDPOINT, ApiSettings.DEFAULT_ENDPOINT)
                 ?: ApiSettings.DEFAULT_ENDPOINT,
             model = preferences.getString(KEY_MODEL, ApiSettings.DEFAULT_MODEL)
                 ?: ApiSettings.DEFAULT_MODEL,
-            apiKey = apiKey
+            apiKey = apiKey,
+            githubReadToken = githubReadToken
         )
     }
 
-    fun save(endpoint: String, model: String, apiKey: String) {
-        val encryptedKey = encrypt(apiKey.trim())
-        preferences.edit()
+    fun save(
+        endpoint: String,
+        model: String,
+        apiKey: String,
+        githubReadToken: String = load().githubReadToken
+    ) {
+        val editor = preferences.edit()
             .putString(KEY_ENDPOINT, endpoint.trim())
             .putString(KEY_MODEL, model.trim())
-            .putString(KEY_API_KEY, encryptedKey)
-            .apply()
+            .putString(KEY_API_KEY, encrypt(apiKey.trim()))
+
+        if (githubReadToken.isBlank()) {
+            editor.remove(KEY_GITHUB_READ_TOKEN)
+        } else {
+            editor.putString(KEY_GITHUB_READ_TOKEN, encrypt(githubReadToken.trim()))
+        }
+        editor.apply()
     }
 
     fun clearApiKey() {
         preferences.edit().remove(KEY_API_KEY).apply()
+    }
+
+    fun clearGithubReadToken() {
+        preferences.edit().remove(KEY_GITHUB_READ_TOKEN).apply()
+    }
+
+    private fun readEncryptedPreference(key: String): String {
+        val encryptedValue = preferences.getString(key, null)
+        if (encryptedValue.isNullOrBlank()) return ""
+        return try {
+            decrypt(encryptedValue)
+        } catch (_: Exception) {
+            preferences.edit().remove(key).apply()
+            ""
+        }
     }
 
     private fun encrypt(value: String): String {
@@ -62,7 +79,7 @@ class SettingsStore(context: Context) {
     private fun decrypt(encoded: String): String {
         val combined = Base64.decode(encoded, Base64.NO_WRAP)
         if (combined.size <= GCM_IV_LENGTH) {
-            throw IllegalStateException("Encrypted key data is invalid.")
+            throw IllegalStateException("Encrypted secret data is invalid.")
         }
 
         val iv = combined.copyOfRange(0, GCM_IV_LENGTH)
@@ -103,6 +120,7 @@ class SettingsStore(context: Context) {
         private const val KEY_ENDPOINT = "api_endpoint"
         private const val KEY_MODEL = "api_model"
         private const val KEY_API_KEY = "api_key_encrypted"
+        private const val KEY_GITHUB_READ_TOKEN = "github_read_token_encrypted"
         private const val KEY_ALIAS = "arazo_api_key_v1"
         private const val ANDROID_KEY_STORE = "AndroidKeyStore"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
