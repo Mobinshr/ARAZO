@@ -820,7 +820,7 @@ class MainActivity : Activity() {
                 .replace("Mobile", "")
         }
         tab.webView.settings.useWideViewPort = true
-        tab.webView.settings.loadWithOverviewMode = !isDesktop
+        tab.webView.settings.loadWithOverviewMode = isDesktop
         tab.webView.reload()
         toast(if (isDesktop) "نمایش موبایل فعال شد." else "نمایش دسکتاپ درخواست شد.")
     }
