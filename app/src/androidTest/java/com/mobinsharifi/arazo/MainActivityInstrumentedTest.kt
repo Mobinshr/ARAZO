@@ -62,6 +62,29 @@ class MainActivityInstrumentedTest {
     }
 
     @Test
+    fun browserChromeExposesConsistentAccessibleControls() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+                listOf(
+                    "بازگشت",
+                    "جلو",
+                    "خانه",
+                    "نشانک",
+                    "برگه‌ها",
+                    "بررسی به‌روزرسانی",
+                    "بیشتر"
+                ).forEach { description ->
+                    assertNotNull("Missing accessible control: $description",
+                        findViewWithDescription(root, description))
+                }
+                assertEquals("", activity.findViewById<EditText>(R.id.browser_address).text.toString())
+                assertEquals("1", activity.findViewById<TextView>(R.id.browser_tabs).text.toString())
+            }
+        }
+    }
+
+    @Test
     fun addressBarStartsEmptyOnNewBrowserHome() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->

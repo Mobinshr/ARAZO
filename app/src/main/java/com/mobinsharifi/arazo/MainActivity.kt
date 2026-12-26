@@ -7,8 +7,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
@@ -69,7 +74,10 @@ class MainActivity : Activity() {
     private lateinit var addressInput: EditText
     private lateinit var progressBar: ProgressBar
     private lateinit var tabCountView: TextView
-    private lateinit var bookmarkButton: TextView
+    private lateinit var bookmarkButton: BrowserIconView
+    private lateinit var backNavIcon: BrowserIconView
+    private lateinit var forwardNavIcon: BrowserIconView
+    private lateinit var homeNavIcon: BrowserIconView
 
     private val tabs = mutableListOf<BrowserTab>()
     private var currentTabId = -1L
@@ -91,16 +99,16 @@ class MainActivity : Activity() {
         }
     }
 
-    private val background = Color.rgb(10, 13, 23)
-    private val panel = Color.rgb(20, 26, 43)
-    private val panelRaised = Color.rgb(27, 35, 56)
-    private val border = Color.rgb(43, 53, 77)
-    private val accent = Color.rgb(125, 104, 255)
-    private val accentBright = Color.rgb(150, 135, 255)
-    private val textColor = Color.rgb(245, 246, 255)
-    private val softText = Color.rgb(187, 195, 220)
-    private val mutedText = Color.rgb(126, 140, 171)
-    private val successGreen = Color.rgb(52, 211, 153)
+    private val background = Color.rgb(8, 11, 19)
+    private val panel = Color.rgb(17, 23, 37)
+    private val panelRaised = Color.rgb(24, 31, 49)
+    private val border = Color.rgb(42, 53, 76)
+    private val accent = Color.rgb(139, 122, 255)
+    private val accentBright = Color.rgb(177, 165, 255)
+    private val textColor = Color.rgb(245, 247, 255)
+    private val softText = Color.rgb(194, 201, 220)
+    private val mutedText = Color.rgb(135, 147, 171)
+    private val successGreen = Color.rgb(80, 214, 176)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -151,57 +159,57 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(16), dp(9), dp(14), dp(8))
+            setPadding(dp(20), dp(9), dp(16), dp(7))
         }
         val brandCopy = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(0, 0, 0, 0)
         }
         brandCopy.addView(TextView(this).apply {
             text = "ARAZO"
-            textSize = 17f
-            typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = 0.10f
+            textSize = 20f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            letterSpacing = 0.13f
             setTextColor(textColor)
         })
-        brandRow.addView(brandCopy, LinearLayout.LayoutParams(0, dp(42), 1f))
-        brandRow.addView(actionText("↻", "بررسی به‌روزرسانی") {
+        brandCopy.addView(View(this).apply {
+            background = rounded(accentBright, 4)
+        }, LinearLayout.LayoutParams(dp(5), dp(5)).apply {
+            leftMargin = dp(7)
+        })
+        brandRow.addView(brandCopy, LinearLayout.LayoutParams(0, dp(44), 1f))
+        brandRow.addView(iconButton("update", "بررسی به‌روزرسانی") {
             checkForUpdates(showFeedback = true)
-        }.apply {
-            textSize = 20f
-            background = rounded(panelRaised, 14, border)
-        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(7) })
-        brandRow.addView(fourDotButton(), LinearLayout.LayoutParams(dp(40), dp(40)))
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+            rightMargin = dp(8)
+        })
+        brandRow.addView(fourDotButton(), LinearLayout.LayoutParams(dp(44), dp(44)))
         root.addView(brandRow, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(58)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(64)
         ))
 
         addressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(14), dp(5), dp(14), dp(12))
+            setPadding(dp(16), dp(4), dp(16), dp(13))
         }
         val addressShell = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(12), 0, dp(9), 0)
-            background = rounded(panel, 18, border)
+            setPadding(dp(13), 0, dp(11), 0)
+            background = rounded(panel, 19, border)
+            elevation = dp(2).toFloat()
         }
-        addressShell.addView(TextView(this).apply {
-            text = "⌕"
-            textSize = 27f
-            gravity = Gravity.CENTER
-            setTextColor(accentBright)
-            contentDescription = "جست‌وجو"
-        }, LinearLayout.LayoutParams(dp(30), dp(48)))
+        addressShell.addView(BrowserIconView("search", accentBright, 20f), LinearLayout.LayoutParams(
+            dp(30), dp(50)
+        ))
         addressInput = EditText(this).apply {
             id = R.id.browser_address
             hint = "جست‌وجو یا نشانی وب را وارد کن"
-            textSize = 14f
+            textSize = 15f
             setTextColor(textColor)
             setHintTextColor(mutedText)
             setSingleLine(true)
@@ -221,8 +229,8 @@ class MainActivity : Activity() {
                 } else false
             }
         }
-        addressShell.addView(addressInput, LinearLayout.LayoutParams(0, dp(50), 1f))
-        addressRow.addView(addressShell, LinearLayout.LayoutParams(0, dp(52), 1f))
+        addressShell.addView(addressInput, LinearLayout.LayoutParams(0, dp(52), 1f))
+        addressRow.addView(addressShell, LinearLayout.LayoutParams(0, dp(54), 1f))
         root.addView(addressRow)
 
         contentFrame = FrameLayout(this).apply {
@@ -237,34 +245,36 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            background = rounded(panel, 21, border)
-            setPadding(dp(6), dp(4), dp(6), dp(4))
-            elevation = dp(5).toFloat()
+            background = rounded(panel, 22, border)
+            setPadding(dp(7), dp(5), dp(7), dp(5))
+            elevation = dp(8).toFloat()
         }
-        bottomBar.addView(navigationItem(
-            actionText("‹", "بازگشت") { goBack() }, "بازگشت"
-        ) { goBack() }, equalBottomLayout())
-        bottomBar.addView(navigationItem(
-            actionText("›", "جلو") { goForward() }, "جلو"
-        ) { goForward() }, equalBottomLayout())
-        bottomBar.addView(navigationItem(
-            actionText("⌂", "خانه") { showHome() }, "خانه"
-        ) { showHome() }, equalBottomLayout())
-        bookmarkButton = actionText("☆", "افزودن نشانک") { toggleBookmark() }
+        backNavIcon = BrowserIconView("back", mutedText, 21f)
+        forwardNavIcon = BrowserIconView("forward", mutedText, 21f)
+        homeNavIcon = BrowserIconView("home", accentBright, 21f)
+        bookmarkButton = BrowserIconView("bookmark", mutedText, 20f)
+
+        bottomBar.addView(navigationItem(backNavIcon, "بازگشت") { goBack() }, equalBottomLayout())
+        bottomBar.addView(navigationItem(forwardNavIcon, "جلو") { goForward() }, equalBottomLayout())
+        bottomBar.addView(navigationItem(homeNavIcon, "خانه") { showHome() }, equalBottomLayout())
         bottomBar.addView(navigationItem(bookmarkButton, "نشانک") { toggleBookmark() }, equalBottomLayout())
-        tabCountView = actionText("1", "مدیریت برگه‌ها") { showTabsDialog() }.apply {
+        tabCountView = TextView(this).apply {
             id = R.id.browser_tabs
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
+            text = "1"
+            textSize = 15f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            background = rounded(panelRaised, 11, border)
         }
         bottomBar.addView(navigationItem(tabCountView, "برگه‌ها") { showTabsDialog() }, equalBottomLayout())
         root.addView(bottomBar, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(62)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(68)
         ).apply {
-            leftMargin = dp(12)
-            rightMargin = dp(12)
-            topMargin = dp(3)
-            bottomMargin = dp(6)
+            leftMargin = dp(14)
+            rightMargin = dp(14)
+            topMargin = dp(4)
+            bottomMargin = dp(8)
         })
 
         setContentView(root)
@@ -272,45 +282,51 @@ class MainActivity : Activity() {
     }
 
     private fun equalBottomLayout(): LinearLayout.LayoutParams =
-        LinearLayout.LayoutParams(0, dp(52), 1f)
+        LinearLayout.LayoutParams(0, dp(56), 1f)
 
-    private fun navigationItem(icon: TextView, caption: String, action: () -> Unit): View {
+    private fun navigationItem(icon: View, caption: String, action: () -> Unit): View {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             layoutDirection = View.LAYOUT_DIRECTION_LTR
+            contentDescription = caption
             isClickable = true
             isFocusable = true
-            background = rounded(Color.TRANSPARENT, 13)
+            background = rippleBackground(rounded(Color.TRANSPARENT, 15))
             setOnClickListener { action() }
-            addView(icon, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(29)
-            ))
+            addView(icon, LinearLayout.LayoutParams(dp(30), dp(29)))
             addView(TextView(this@MainActivity).apply {
                 text = caption
-                textSize = 9.5f
+                textSize = 10f
                 gravity = Gravity.CENTER
                 setTextColor(mutedText)
                 maxLines = 1
+                includeFontPadding = false
             }, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(17)
-            ))
+            ).apply { topMargin = dp(2) })
         }
     }
 
-    private fun actionText(label: String, description: String, action: () -> Unit): TextView {
-        return TextView(this).apply {
-            text = label
+    private fun iconButton(icon: String, description: String, action: () -> Unit): View {
+        return FrameLayout(this).apply {
             contentDescription = description
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(softText)
             isClickable = true
             isFocusable = true
+            background = rippleBackground(rounded(panelRaised, 15, border))
+            addView(BrowserIconView(icon, accentBright, 21f), FrameLayout.LayoutParams(
+                dp(25), dp(25), Gravity.CENTER
+            ))
             setOnClickListener { action() }
-            background = rounded(Color.TRANSPARENT, 12)
         }
     }
+
+    private fun rippleBackground(content: GradientDrawable): RippleDrawable =
+        RippleDrawable(
+            ColorStateList.valueOf(Color.argb(42, 177, 165, 255)),
+            content,
+            null
+        )
 
     private fun createTab(showHome: Boolean, initialUrl: String? = null) {
         val tab = BrowserTab(nextTabId++, WebView(this))
@@ -451,7 +467,7 @@ class MainActivity : Activity() {
         val scheme = uri.scheme?.lowercase() ?: return true
         if (scheme == "http" || scheme == "https") return false
         if (scheme == "mailto" || scheme == "tel") {
-            AlertDialog.Builder(this)
+            val dialog = AlertDialog.Builder(this)
                 .setTitle("بازکردن برنامهٔ دیگر")
                 .setMessage("این پیوند می‌خواهد برنامهٔ دیگری را باز کند. ادامه می‌دهی؟")
                 .setPositiveButton("ادامه") { _, _ ->
@@ -459,7 +475,8 @@ class MainActivity : Activity() {
                         .onFailure { toast("برنامه‌ای برای بازکردن این پیوند پیدا نشد.") }
                 }
                 .setNegativeButton("لغو", null)
-                .show()
+                .create()
+            showPolishedDialog(dialog)
         }
         return true
     }
@@ -549,12 +566,18 @@ class MainActivity : Activity() {
         val tab = currentTab() ?: return
         tabCountView.text = tabs.size.toString()
         if (tab.isHome) progressBar.visibility = View.GONE
+        backNavIcon.setTint(if (!tab.isHome && tab.webView.canGoBack()) accentBright else mutedText)
+        forwardNavIcon.setTint(if (!tab.isHome && tab.webView.canGoForward()) accentBright else mutedText)
+        homeNavIcon.setTint(if (tab.isHome) accentBright else softText)
         updateBookmarkState()
     }
 
     private fun updateBookmarkState() {
         val tab = currentTab() ?: return
-        bookmarkButton.text = if (!tab.isHome && storage.isBookmarked(tab.url)) "★" else "☆"
+        bookmarkButton.setFilled(!tab.isHome && storage.isBookmarked(tab.url))
+        bookmarkButton.setTint(
+            if (!tab.isHome && storage.isBookmarked(tab.url)) accentBright else mutedText
+        )
     }
 
     private fun toggleBookmark() {
@@ -574,35 +597,46 @@ class MainActivity : Activity() {
     }
 
     private fun showTabsDialog() {
-        val list = android.widget.ListView(this).apply {
-            divider = android.graphics.drawable.ColorDrawable(border)
-            dividerHeight = dp(1)
-            adapter = android.widget.ArrayAdapter(
-                this@MainActivity,
-                android.R.layout.simple_list_item_1,
-                tabs.mapIndexed { index, tab ->
-                    (index + 1).toString() + ". " + tab.title + "\n" +
-                        if (tab.isHome) "صفحهٔ خانه" else tab.url
-                }
-            )
-            setOnItemClickListener { _, _, position, _ ->
-                switchToTab(tabs[position].id)
-                tabDialog?.dismiss()
-            }
-            setOnItemLongClickListener { _, _, position, _ ->
-                closeTab(tabs[position].id)
-                tabDialog?.dismiss()
-                showTabsDialog()
-                true
-            }
+        val content = dialogContent(
+            "برگه‌های باز",
+            "${tabs.size} برگه در این نشست مرورگر فعال است. برای بستن هر برگه، ردیف آن را لمس طولانی کن."
+        )
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        tabDialog = AlertDialog.Builder(this)
-            .setTitle("برگه‌های باز · " + tabs.size)
-            .setView(list)
+        tabs.forEachIndexed { index, tab ->
+            list.addView(browserListRow(
+                title = tab.title.ifBlank { "برگهٔ ${index + 1}" },
+                subtitle = if (tab.isHome) "صفحهٔ خانه" else tab.url,
+                icon = "tabs",
+                onClick = {
+                    switchToTab(tab.id)
+                    tabDialog?.dismiss()
+                },
+                onLongClick = {
+                    closeTab(tab.id)
+                    tabDialog?.dismiss()
+                    showTabsDialog()
+                }
+            ))
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(list)
+        }
+        content.addView(scroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp((tabs.size * 76).coerceIn(76, 300))
+        ))
+        val dialog = AlertDialog.Builder(this)
+            .setView(content)
             .setPositiveButton("تب جدید") { _, _ -> createTab(showHome = true) }
             .setNegativeButton("بستن", null)
             .create()
-        tabDialog?.show()
+        tabDialog = dialog
+        showPolishedDialog(dialog)
     }
 
     private var tabDialog: AlertDialog? = null
@@ -635,78 +669,160 @@ class MainActivity : Activity() {
             toast(if (isBookmark) "هنوز نشانکی ذخیره نشده است." else "تاریخچه خالی است.")
             return
         }
-        val list = android.widget.ListView(this).apply {
-            divider = android.graphics.drawable.ColorDrawable(border)
-            dividerHeight = dp(1)
-            adapter = android.widget.ArrayAdapter(
-                this@MainActivity,
-                android.R.layout.simple_list_item_1,
-                entries.map { it.title + "\n" + it.url }
-            )
-            setOnItemClickListener { _, _, position, _ ->
-                loadUrl(entries[position].url)
-                entryDialog?.dismiss()
-            }
-            setOnItemLongClickListener { _, _, position, _ ->
-                if (isBookmark) storage.removeBookmark(entries[position].url)
-                entryDialog?.dismiss()
-                showEntries(
-                    if (isBookmark) storage.bookmarks() else storage.history(),
-                    title,
-                    isBookmark
-                )
-                true
-            }
+        val content = dialogContent(
+            title,
+            if (isBookmark) "صفحه‌های ذخیره‌شدهٔ تو" else "صفحه‌هایی که اخیراً باز کرده‌ای"
+        )
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        val builder = AlertDialog.Builder(this).setTitle(title).setView(list)
+        entries.forEach { entry ->
+            list.addView(browserListRow(
+                title = entry.title,
+                subtitle = entry.url,
+                icon = if (isBookmark) "bookmark" else "history",
+                onClick = {
+                    loadUrl(entry.url)
+                    entryDialog?.dismiss()
+                },
+                onLongClick = {
+                    if (isBookmark) storage.removeBookmark(entry.url)
+                    entryDialog?.dismiss()
+                    showEntries(
+                        if (isBookmark) storage.bookmarks() else storage.history(),
+                        title,
+                        isBookmark
+                    )
+                }
+            ))
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(list)
+        }
+        content.addView(scroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp((entries.size * 76).coerceIn(76, 330))
+        ))
+        val builder = AlertDialog.Builder(this).setView(content)
             .setNegativeButton("بستن", null)
         if (!isBookmark) builder.setNeutralButton("پاک‌کردن تاریخچه") { _, _ ->
             storage.clearHistory()
             toast("تاریخچه پاک شد.")
         }
         entryDialog = builder.create()
-        entryDialog?.show()
+        showPolishedDialog(entryDialog!!)
+    }
+
+    private fun dialogContent(title: String, subtitle: String): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(18), dp(18), dp(18), dp(14))
+            addView(TextView(this@MainActivity).apply {
+                text = title
+                textSize = 19f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                setTextColor(textColor)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = subtitle
+                textSize = 11f
+                setTextColor(mutedText)
+                setLineSpacing(dp(2).toFloat(), 1f)
+                setPadding(0, dp(5), 0, dp(14))
+            })
+        }
+
+    private fun browserListRow(
+        title: String,
+        subtitle: String,
+        icon: String,
+        onClick: () -> Unit,
+        onLongClick: () -> Unit
+    ): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+        setPadding(dp(11), dp(9), dp(11), dp(9))
+        background = rippleBackground(rounded(panel, 15, border))
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { onClick() }
+        setOnLongClickListener {
+            onLongClick()
+            true
+        }
+        addView(BrowserIconView(icon, accentBright, 19f), LinearLayout.LayoutParams(
+            dp(42), dp(43)
+        ).apply { leftMargin = dp(10) })
+        val copy = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        copy.addView(TextView(this@MainActivity).apply {
+            text = title
+            textSize = 12.5f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(textColor)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        copy.addView(TextView(this@MainActivity).apply {
+            text = subtitle
+            textSize = 9.5f
+            setTextColor(mutedText)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+            setPadding(0, dp(4), 0, 0)
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
+        })
+        addView(copy, LinearLayout.LayoutParams(0, dp(43), 1f))
+        addView(BrowserIconView("chevron", mutedText, 16f), LinearLayout.LayoutParams(
+            dp(20), dp(30)
+        ))
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(7) }
+    }
+
+    private fun showPolishedDialog(dialog: AlertDialog) {
+        dialog.show()
+        polishDialogWindow(dialog)
+    }
+
+    private fun polishDialogWindow(dialog: AlertDialog) {
+        dialog.window?.apply {
+            setBackgroundDrawable(rounded(panelRaised, 24, border))
+            setLayout(
+                (resources.displayMetrics.widthPixels - dp(34)).coerceAtLeast(dp(280)),
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0.62f)
+        }
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply {
+            setTextColor(Color.WHITE)
+            backgroundTintList = ColorStateList.valueOf(accent)
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.apply {
+            setTextColor(softText)
+            backgroundTintList = ColorStateList.valueOf(panel)
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.apply {
+            setTextColor(accentBright)
+            backgroundTintList = ColorStateList.valueOf(panel)
+        }
     }
 
     private var entryDialog: AlertDialog? = null
 
-    private fun fourDotButton(): View {
-        val grid = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = rounded(panelRaised, 14, border)
-            contentDescription = "بیشتر"
-            isClickable = true
-            isFocusable = true
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-            setOnClickListener { showMorePage() }
-        }
-        repeat(2) { rowIndex ->
-            val dotRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-                layoutDirection = View.LAYOUT_DIRECTION_LTR
-            }
-            repeat(2) {
-                dotRow.addView(TextView(this).apply {
-                    text = "●"
-                    textSize = 7.5f
-                    gravity = Gravity.CENTER
-                    setTextColor(accentBright)
-                    isClickable = false
-                    isFocusable = false
-                }, LinearLayout.LayoutParams(dp(10), dp(10)))
-            }
-            grid.addView(dotRow, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(10)
-            ).apply {
-                if (rowIndex > 0) topMargin = dp(1)
-            })
-        }
-        return grid
-    }
+    private fun fourDotButton(): View =
+        iconButton("more", "بیشتر") { showMorePage() }
 
     private fun showMorePage() {
         isMorePageVisible = true
@@ -724,7 +840,7 @@ class MainActivity : Activity() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(17), dp(16), dp(17), dp(26))
+            setPadding(dp(18), dp(15), dp(18), dp(28))
         }
 
         val topBar = LinearLayout(this).apply {
@@ -732,104 +848,115 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
-        topBar.addView(actionText("‹", "بازگشت به مرورگر") {
+        topBar.addView(iconButton("back", "بازگشت به مرورگر") {
             closeMorePage()
-        }.apply {
-            textSize = 29f
-            background = rounded(panelRaised, 14, border)
-        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        }, LinearLayout.LayoutParams(dp(46), dp(46)))
         val heading = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(12), 0, 0, 0)
+            setPadding(dp(13), 0, 0, 0)
         }
         heading.addView(TextView(this).apply {
             text = "بیشتر"
-            textSize = 20f
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = 21f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(textColor)
         })
         heading.addView(TextView(this).apply {
             text = "مدیریت مرورگر و تنظیمات برنامه"
             textSize = 10.5f
             setTextColor(mutedText)
-            setPadding(0, dp(2), 0, 0)
+            setPadding(0, dp(3), 0, 0)
         })
-        topBar.addView(heading, LinearLayout.LayoutParams(0, dp(48), 1f))
-        page.addView(topBar, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
-        ))
+        topBar.addView(heading, LinearLayout.LayoutParams(0, dp(50), 1f))
+        page.addView(topBar)
 
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(19), dp(18), dp(19), dp(18))
+            setPadding(dp(20), dp(19), dp(20), dp(19))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(69, 57, 160), Color.rgb(38, 45, 99), panel)
+                intArrayOf(Color.rgb(78, 64, 174), Color.rgb(42, 48, 105), panel)
             ).apply {
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.rgb(75, 78, 145))
+                cornerRadius = dp(23).toFloat()
+                setStroke(dp(1), Color.rgb(91, 87, 164))
             }
-            elevation = dp(2).toFloat()
+            elevation = dp(3).toFloat()
         }
-        hero.addView(TextView(this).apply {
+        val heroEyebrow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        heroEyebrow.addView(View(this).apply {
+            background = rounded(successGreen, 10)
+        }, LinearLayout.LayoutParams(dp(6), dp(6)).apply { leftMargin = dp(7) })
+        heroEyebrow.addView(TextView(this).apply {
             text = "ARAZO  ·  مرکز ابزارها"
             textSize = 10f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(220, 216, 255))
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(Color.rgb(225, 222, 255))
         })
+        hero.addView(heroEyebrow)
         hero.addView(TextView(this).apply {
-            text = "همه‌چیز در یک جا"
+            text = "همه‌چیز، مرتب و در دسترس"
             textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(Color.WHITE)
-            setPadding(0, dp(7), 0, dp(4))
+            setPadding(0, dp(10), 0, dp(5))
         })
         hero.addView(TextView(this).apply {
-            text = "از این صفحه می‌توانی ابزارهای مرور، تنظیمات و اطلاعات برنامه را مدیریت کنی."
-            textSize = 11f
-            setTextColor(Color.rgb(204, 207, 238))
-            setLineSpacing(dp(2).toFloat(), 1f)
+            text = "ابزارهای مرور، تنظیمات و اطلاعات برنامه را از اینجا مدیریت کن."
+            textSize = 11.5f
+            setTextColor(Color.rgb(211, 213, 240))
+            setLineSpacing(dp(3).toFloat(), 1f)
         })
         page.addView(hero, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(17) })
+        ).apply { topMargin = dp(19) })
 
         page.addView(moreSectionTitle("ابزارهای مرور"))
-        addMoreOption(page, "＋", "تب جدید", "باز کردن یک صفحهٔ تازه") {
+        addMoreOption(page, "plus", "تب جدید", "باز کردن یک صفحهٔ تازه") {
             createTab(showHome = true)
         }
-        addMoreOption(page, "☆", "نشانک‌ها", "مشاهده و مدیریت صفحه‌های ذخیره‌شده") {
+        addMoreOption(page, "bookmark", "نشانک‌ها", "مشاهده و مدیریت صفحه‌های ذخیره‌شده") {
             showEntries(storage.bookmarks(), "نشانک‌ها", true)
         }
-        addMoreOption(page, "◷", "تاریخچه", "مشاهدهٔ صفحه‌هایی که باز کرده‌ای") {
+        addMoreOption(page, "history", "تاریخچه", "مشاهدهٔ صفحه‌هایی که باز کرده‌ای") {
             showEntries(storage.history(), "تاریخچه", false)
         }
-        addMoreOption(page, "▣", "نمایش دسکتاپ", "درخواست نسخهٔ دسکتاپ وب‌سایت فعلی") {
+        addMoreOption(page, "desktop", "نمایش دسکتاپ", "درخواست نسخهٔ دسکتاپ وب‌سایت فعلی") {
             toggleDesktopMode()
         }
-        addMoreOption(page, "↻", "بارگذاری مجدد", "تازه‌سازی صفحهٔ باز") {
+        addMoreOption(page, "refresh", "بارگذاری مجدد", "تازه‌سازی صفحهٔ باز") {
             currentTab()?.let { if (!it.isHome) it.webView.reload() else toast("صفحه‌ای برای تازه‌سازی باز نیست.") }
         }
 
         page.addView(moreSectionTitle("تنظیمات"))
-        addMoreOption(page, "⌕", "موتور جست‌وجو", "انتخاب موتور پیش‌فرض جست‌وجو") {
+        addMoreOption(page, "search", "موتور جست‌وجو", "انتخاب موتور پیش‌فرض جست‌وجو") {
             chooseSearchEngine()
         }
-        addMoreOption(page, "⌫", "پاک‌کردن داده‌های مرور", "پاک‌سازی تاریخچه، کوکی‌ها و حافظهٔ موقت") {
+        addMoreOption(page, "clear", "پاک‌کردن داده‌های مرور", "پاک‌سازی تاریخچه، کوکی‌ها و حافظهٔ موقت") {
             confirmClearBrowsingData()
         }
 
         page.addView(moreSectionTitle("درباره و به‌روزرسانی"))
-        addMoreOption(page, "↑", "بررسی به‌روزرسانی", "بررسی نسخهٔ تازهٔ ARAZO") {
+        addMoreOption(page, "update", "بررسی به‌روزرسانی", "بررسی نسخهٔ تازهٔ ARAZO") {
             checkForUpdates(showFeedback = true, force = true)
         }
-        addMoreOption(page, "ⓘ", "دربارهٔ ARAZO", "نسخه، شناسه و اطلاعات برنامه") {
+        addMoreOption(page, "info", "دربارهٔ ARAZO", "نسخه، حداقل سیستم‌عامل و موتور نمایش") {
             showAboutDialog()
         }
 
+        page.addView(TextView(this).apply {
+            text = "نسخهٔ ${BuildConfig.VERSION_NAME}"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(mutedText)
+            setPadding(0, dp(18), 0, dp(4))
+        })
         scroll.addView(page)
         contentFrame.addView(scroll, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -849,10 +976,10 @@ class MainActivity : Activity() {
     private fun moreSectionTitle(value: String): TextView = TextView(this).apply {
         text = value
         textSize = 13f
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
         gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
         setTextColor(softText)
-        setPadding(dp(3), dp(23), dp(3), dp(10))
+        setPadding(dp(3), dp(24), dp(3), dp(11))
     }
 
     private fun addMoreOption(
@@ -866,8 +993,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(panel, 16, border)
+            setPadding(dp(13), dp(11), dp(13), dp(11))
+            background = rippleBackground(rounded(panel, 17, border))
             isClickable = true
             isFocusable = true
             setOnClickListener {
@@ -875,43 +1002,36 @@ class MainActivity : Activity() {
                 action()
             }
         }
-        item.addView(TextView(this).apply {
-            text = symbol
-            textSize = 20f
-            gravity = Gravity.CENTER
-            setTextColor(accentBright)
-            background = rounded(panelRaised, 12, border)
-        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        item.addView(BrowserIconView(symbol, accentBright, 20f), LinearLayout.LayoutParams(
+            dp(45), dp(45)
+        ))
         val copy = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(11), 0, dp(3), 0)
+            setPadding(dp(12), 0, dp(4), 0)
         }
         copy.addView(TextView(this).apply {
             text = title
-            textSize = 12.5f
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = 13f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(textColor)
             maxLines = 1
         })
         copy.addView(TextView(this).apply {
             text = description
-            textSize = 9.5f
+            textSize = 10f
             setTextColor(mutedText)
-            setPadding(0, dp(3), 0, 0)
+            setPadding(0, dp(4), 0, 0)
             maxLines = 2
         })
-        item.addView(copy, LinearLayout.LayoutParams(0, dp(44), 1f))
-        item.addView(TextView(this).apply {
-            text = "‹"
-            textSize = 21f
-            gravity = Gravity.CENTER
-            setTextColor(mutedText)
-        }, LinearLayout.LayoutParams(dp(22), dp(42)))
+        item.addView(copy, LinearLayout.LayoutParams(0, dp(46), 1f))
+        item.addView(BrowserIconView("chevron", mutedText, 16f), LinearLayout.LayoutParams(
+            dp(20), dp(42)
+        ))
         container.addView(item, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(8) })
+        ).apply { bottomMargin = dp(9) })
     }
 
     private fun toggleDesktopMode() {
@@ -938,20 +1058,45 @@ class MainActivity : Activity() {
         val engines = BrowserSearchEngine.values()
         val names = engines.map { it.displayName }.toTypedArray()
         val selected = engines.indexOf(storage.searchEngine()).coerceAtLeast(0)
-        AlertDialog.Builder(this).setTitle("موتور جست‌وجو")
-            .setSingleChoiceItems(names, selected) { dialog, which ->
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("موتور جست‌وجو")
+            .setSingleChoiceItems(names, selected) { choiceDialog, which ->
                 storage.setSearchEngine(engines[which])
-                dialog.dismiss()
+                choiceDialog.dismiss()
                 toast("موتور جست‌وجو تغییر کرد.")
-            }.setNegativeButton("بستن", null).show()
+            }
+            .setNegativeButton("بستن", null)
+            .create()
+        showPolishedDialog(dialog)
     }
 
     private fun confirmClearBrowsingData() {
-        AlertDialog.Builder(this)
-            .setTitle("پاک‌کردن داده‌های مرور")
-            .setMessage("تاریخچه، کوکی‌ها، حافظهٔ موقت صفحات و داده‌های سایت‌ها پاک می‌شوند. نشانک‌ها حفظ خواهند شد.")
-            .setPositiveButton("پاک‌کردن") { _, _ -> clearBrowsingData() }
-            .setNegativeButton("لغو", null).show()
+        val content = dialogContent(
+            "پاک‌کردن داده‌های مرور",
+            "این کار تاریخچه، کوکی‌ها، حافظهٔ موقت صفحات و داده‌های سایت‌ها را پاک می‌کند. نشانک‌های ذخیره‌شده حفظ خواهند شد."
+        )
+        val notice = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = rounded(Color.rgb(48, 39, 43), 14, Color.rgb(100, 66, 75))
+        }
+        notice.addView(BrowserIconView("info", Color.rgb(255, 180, 190), 18f),
+            LinearLayout.LayoutParams(dp(28), dp(30)))
+        notice.addView(TextView(this).apply {
+            text = "این عملیات قابل بازگشت نیست."
+            textSize = 11f
+            setTextColor(Color.rgb(255, 210, 216))
+            setPadding(dp(7), 0, 0, 0)
+        })
+        content.addView(notice)
+        val dialog = AlertDialog.Builder(this)
+            .setView(content)
+            .setPositiveButton("پاک‌کردن داده‌ها") { _, _ -> clearBrowsingData() }
+            .setNegativeButton("انصراف", null)
+            .create()
+        showPolishedDialog(dialog)
     }
 
     private fun clearBrowsingData() {
@@ -970,15 +1115,67 @@ class MainActivity : Activity() {
     }
 
     private fun showAboutDialog() {
-        AlertDialog.Builder(this)
-            .setTitle("دربارهٔ ARAZO")
-            .setMessage(
-                "ARAZO یک مرورگر وب سبک و فارسی برای اندروید است.\n\nنسخهٔ " +
-                    BuildConfig.VERSION_NAME +
-                    "\nحداقل Android 10\nموتور نمایش: Android System WebView"
-            )
-            .setPositiveButton("باشه", null).show()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(18), dp(18), dp(18), dp(12))
+        }
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(18), dp(16), dp(18))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(75, 62, 166), Color.rgb(35, 43, 91))
+            ).apply {
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.rgb(90, 83, 163))
+            }
+        }
+        brand.addView(TextView(this).apply {
+            text = "ARAZO"
+            textSize = 23f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            letterSpacing = 0.13f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+        })
+        brand.addView(TextView(this).apply {
+            text = "مرورگر وب برای اندروید"
+            textSize = 10.5f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(216, 213, 248))
+            setPadding(0, dp(5), 0, 0)
+        })
+        content.addView(brand)
+        content.addView(aboutInfoRow("نسخهٔ برنامه", BuildConfig.VERSION_NAME))
+        content.addView(aboutInfoRow("حداقل سیستم‌عامل", "Android 10"))
+        content.addView(aboutInfoRow("موتور نمایش", "Android System WebView"))
+        val dialog = AlertDialog.Builder(this)
+            .setView(content)
+            .setPositiveButton("باشه", null)
+            .create()
+        showPolishedDialog(dialog)
     }
+
+    private fun aboutInfoRow(label: String, value: String): View =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(4), dp(13), dp(4), dp(10))
+            addView(TextView(this@MainActivity).apply {
+                text = label
+                textSize = 11f
+                setTextColor(mutedText)
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(TextView(this@MainActivity).apply {
+                text = value
+                textSize = 11.5f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                setTextColor(textColor)
+            })
+        }
 
     private fun confirmDownload(
         rawUrl: String?,
@@ -994,10 +1191,31 @@ class MainActivity : Activity() {
         val filename = URLUtil.guessFileName(url, contentDisposition, mimeType)
             .replace(Regex("""[\\/:*?"<>|]"""), "_")
             .take(120).ifBlank { "download" }
-        AlertDialog.Builder(this)
-            .setTitle("دریافت فایل")
-            .setMessage("فایل «" + filename + "» در پوشهٔ Downloads ذخیره شود؟")
-            .setPositiveButton("دانلود") { _, _ ->
+        val content = dialogContent(
+            "دریافت فایل",
+            "فایل زیر در پوشهٔ Downloads دستگاه ذخیره می‌شود."
+        )
+        val fileCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(12), dp(13), dp(12), dp(13))
+            background = rounded(panel, 15, border)
+        }
+        fileCard.addView(BrowserIconView("download", accentBright, 20f),
+            LinearLayout.LayoutParams(dp(40), dp(42)))
+        fileCard.addView(TextView(this).apply {
+            text = filename
+            textSize = 11.5f
+            setTextColor(textColor)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(10), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        content.addView(fileCard)
+        val dialog = AlertDialog.Builder(this)
+            .setView(content)
+            .setPositiveButton("شروع دانلود") { _, _ ->
                 try {
                     val request = DownloadManager.Request(Uri.parse(url)).apply {
                         setTitle(filename)
@@ -1016,7 +1234,10 @@ class MainActivity : Activity() {
                 } catch (_: Exception) {
                     toast("شروع دانلود ممکن نشد.")
                 }
-            }.setNegativeButton("لغو", null).show()
+            }
+            .setNegativeButton("لغو", null)
+            .create()
+        showPolishedDialog(dialog)
     }
 
     private fun showAboutUpdateDialog(update: AppUpdate) {
@@ -1135,11 +1356,7 @@ class MainActivity : Activity() {
             .setNegativeButton("بعداً", null)
             .create()
         alert.setOnShowListener {
-            alert.window?.setBackgroundDrawable(rounded(panel, 25, border))
-            alert.window?.setLayout(
-                (resources.displayMetrics.widthPixels - dp(36)).coerceAtLeast(dp(280)),
-                WindowManager.LayoutParams.WRAP_CONTENT
-            )
+            polishDialogWindow(alert)
             alert.getButton(AlertDialog.BUTTON_POSITIVE).apply {
                 setTextColor(Color.WHITE)
                 backgroundTintList = ColorStateList.valueOf(accent)
@@ -1312,11 +1529,7 @@ class MainActivity : Activity() {
             .create()
         alert.setCancelable(false)
         alert.setOnShowListener {
-            alert.window?.setBackgroundDrawable(rounded(panel, 24, border))
-            alert.window?.setLayout(
-                (resources.displayMetrics.widthPixels - dp(40)).coerceAtLeast(dp(280)),
-                WindowManager.LayoutParams.WRAP_CONTENT
-            )
+            polishDialogWindow(alert)
             alert.getButton(AlertDialog.BUTTON_NEGATIVE).apply {
                 setTextColor(softText)
                 setOnClickListener {
@@ -1412,6 +1625,143 @@ class MainActivity : Activity() {
 
     private fun toast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private inner class BrowserIconView(
+        private val iconName: String,
+        initialTint: Int,
+        private val iconSizeDp: Float = 22f
+    ) : View(this@MainActivity) {
+        private val brush = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            strokeWidth = 1.9f
+        }
+        private var tint: Int = initialTint
+        private var filled: Boolean = false
+
+        fun setTint(value: Int) {
+            tint = value
+            invalidate()
+        }
+
+        fun setFilled(value: Boolean) {
+            filled = value
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            canvas.save()
+            canvas.translate(width / 2f, height / 2f)
+            val scale = iconSizeDp / 24f
+            canvas.scale(scale, scale)
+            brush.color = tint
+            brush.style = Paint.Style.STROKE
+            brush.strokeWidth = 1.9f
+            val path = Path()
+            when (iconName) {
+                "back" -> {
+                    path.moveTo(5f, -8f); path.lineTo(-3f, 0f); path.lineTo(5f, 8f)
+                    canvas.drawPath(path, brush)
+                    canvas.drawLine(-3f, 0f, 9f, 0f, brush)
+                }
+                "forward", "chevron" -> {
+                    path.moveTo(-5f, -8f); path.lineTo(3f, 0f); path.lineTo(-5f, 8f)
+                    canvas.drawPath(path, brush)
+                }
+                "home" -> {
+                    path.moveTo(-10f, -1f); path.lineTo(0f, -10f); path.lineTo(10f, -1f)
+                    path.moveTo(-7f, -3f); path.lineTo(-7f, 9f); path.lineTo(7f, 9f)
+                    path.lineTo(7f, -3f)
+                    canvas.drawPath(path, brush)
+                    canvas.drawRect(RectF(-2.5f, 3f, 2.5f, 9f), brush)
+                }
+                "bookmark" -> {
+                    path.moveTo(-6.5f, -9f); path.lineTo(6.5f, -9f)
+                    path.lineTo(6.5f, 9f); path.lineTo(0f, 4f)
+                    path.lineTo(-6.5f, 9f); path.close()
+                    if (filled) {
+                        brush.style = Paint.Style.FILL
+                        canvas.drawPath(path, brush)
+                    } else canvas.drawPath(path, brush)
+                }
+                "tabs" -> {
+                    canvas.drawRoundRect(RectF(-8f, -9f, 8f, 9f), 3f, 3f, brush)
+                    canvas.drawLine(-4f, -5f, 4f, -5f, brush)
+                    canvas.drawLine(-4f, -1f, 4f, -1f, brush)
+                }
+                "update", "refresh" -> {
+                    canvas.drawArc(RectF(-8.5f, -8.5f, 8.5f, 8.5f), -48f, 285f, false, brush)
+                    path.moveTo(4f, -10f); path.lineTo(9f, -8f); path.lineTo(8f, -3f)
+                    canvas.drawPath(path, brush)
+                }
+                "search" -> {
+                    canvas.drawCircle(-2f, -2f, 6.5f, brush)
+                    canvas.drawLine(3f, 3f, 9f, 9f, brush)
+                }
+                "more" -> {
+                    brush.style = Paint.Style.FILL
+                    canvas.drawCircle(-4.5f, -4.5f, 2.2f, brush)
+                    canvas.drawCircle(4.5f, -4.5f, 2.2f, brush)
+                    canvas.drawCircle(-4.5f, 4.5f, 2.2f, brush)
+                    canvas.drawCircle(4.5f, 4.5f, 2.2f, brush)
+                }
+                "plus" -> {
+                    canvas.drawLine(0f, -8f, 0f, 8f, brush)
+                    canvas.drawLine(-8f, 0f, 8f, 0f, brush)
+                }
+                "history" -> {
+                    canvas.drawCircle(0f, 0f, 8.5f, brush)
+                    canvas.drawLine(0f, 0f, 0f, -5f, brush)
+                    canvas.drawLine(0f, 0f, 5f, 3f, brush)
+                    path.moveTo(-9f, -8f); path.lineTo(-9f, -3f); path.lineTo(-4f, -3f)
+                    canvas.drawPath(path, brush)
+                }
+                "desktop" -> {
+                    canvas.drawRoundRect(RectF(-10f, -8f, 10f, 5f), 2f, 2f, brush)
+                    canvas.drawLine(0f, 5f, 0f, 9f, brush)
+                    canvas.drawLine(-5f, 9f, 5f, 9f, brush)
+                }
+                "clear" -> {
+                    canvas.drawRoundRect(RectF(-6f, -5f, 6f, 9f), 1.5f, 1.5f, brush)
+                    canvas.drawLine(-9f, -8f, 9f, -8f, brush)
+                    canvas.drawLine(-3f, -10f, 3f, -10f, brush)
+                    canvas.drawLine(-2f, -2f, -2f, 5f, brush)
+                    canvas.drawLine(2f, -2f, 2f, 5f, brush)
+                }
+                "info" -> {
+                    canvas.drawCircle(0f, 0f, 9f, brush)
+                    canvas.drawCircle(0f, -4.5f, 1f, brush)
+                    canvas.drawLine(0f, -0.5f, 0f, 5f, brush)
+                }
+                "download" -> {
+                    canvas.drawLine(0f, -9f, 0f, 4f, brush)
+                    path.moveTo(-5f, -1f); path.lineTo(0f, 4f); path.lineTo(5f, -1f)
+                    canvas.drawPath(path, brush)
+                    canvas.drawLine(-8f, 9f, 8f, 9f, brush)
+                }
+                "settings" -> {
+                    canvas.drawCircle(0f, 0f, 7f, brush)
+                    canvas.drawCircle(0f, 0f, 2.5f, brush)
+                    for (angle in 0..7) {
+                        val radians = Math.toRadians(angle * 45.0)
+                        val x1 = kotlin.math.cos(radians).toFloat() * 8f
+                        val y1 = kotlin.math.sin(radians).toFloat() * 8f
+                        val x2 = kotlin.math.cos(radians).toFloat() * 10f
+                        val y2 = kotlin.math.sin(radians).toFloat() * 10f
+                        canvas.drawLine(x1, y1, x2, y2, brush)
+                    }
+                }
+                "close" -> {
+                    canvas.drawLine(-7f, -7f, 7f, 7f, brush)
+                    canvas.drawLine(7f, -7f, -7f, 7f, brush)
+                }
+                else -> canvas.drawCircle(0f, 0f, 8f, brush)
+            }
+            canvas.restore()
+        }
     }
 
     private fun rounded(color: Int, radius: Int, stroke: Int? = null): GradientDrawable =
