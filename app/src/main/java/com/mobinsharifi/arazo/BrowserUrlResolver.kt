@@ -20,6 +20,7 @@ internal object BrowserUrlResolver {
         require(value.isNotEmpty()) { "آدرس یا عبارت جست‌وجو خالی است." }
 
         if (value.equals("about:blank", ignoreCase = true)) return "about:blank"
+        if (value.equals("arazo://home", ignoreCase = true)) return "arazo://home"
 
         if (value.any { it.isISOControl() }) {
             throw IllegalArgumentException("آدرس واردشده معتبر نیست.")
