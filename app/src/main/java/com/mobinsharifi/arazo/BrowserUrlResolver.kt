@@ -7,7 +7,8 @@ import java.nio.charset.StandardCharsets
 enum class BrowserSearchEngine(val displayName: String, private val searchBase: String) {
     GOOGLE("Google", "https://www.google.com/search?q="),
     DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?q="),
-    BING("Bing", "https://www.bing.com/search?q=");
+    BING("Bing", "https://www.bing.com/search?q="),
+    WIKIPEDIA("Wikipedia", "https://fa.wikipedia.org/w/index.php?search=");
 
     fun searchUrl(query: String): String =
         searchBase + URLEncoder.encode(query, StandardCharsets.UTF_8.name())
@@ -17,6 +18,8 @@ internal object BrowserUrlResolver {
     fun resolve(input: String, engine: BrowserSearchEngine = BrowserSearchEngine.GOOGLE): String {
         val value = input.trim()
         require(value.isNotEmpty()) { "آدرس یا عبارت جست‌وجو خالی است." }
+
+        if (value.equals("about:blank", ignoreCase = true)) return "about:blank"
 
         if (value.any { it.isISOControl() }) {
             throw IllegalArgumentException("آدرس واردشده معتبر نیست.")
