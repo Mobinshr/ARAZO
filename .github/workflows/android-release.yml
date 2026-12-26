@@ -345,6 +345,7 @@ jobs:
           OLD_TAGS="$(gh release list \
             --limit 100 \
             --exclude-drafts \
+            --exclude-pre-releases \
             --order asc \
             --json tagName \
             --jq '.[0:-4][].tagName')"
@@ -359,3 +360,16 @@ jobs:
             echo "Deleting old release and tag: $tag"
             gh release delete "$tag" --yes --cleanup-tag
           done <<< "$OLD_TAGS"
+
+          REMAINING_COUNT="$(gh release list \
+            --limit 100 \
+            --exclude-drafts \
+            --exclude-pre-releases \
+            --json tagName \
+            --jq 'length')"
+
+          if (( REMAINING_COUNT > 4 )); then
+            echo "::error::Release retention check failed: $REMAINING_COUNT stable releases remain (maximum is 4)."
+            exit 1
+          fi
+          echo "Release retention verified: $REMAINING_COUNT stable releases remain."
