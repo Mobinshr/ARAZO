@@ -94,7 +94,7 @@ jobs:
           disable-animations: true
           script: ./gradlew --no-daemon connectedDebugAndroidTest
 
-      - name: Upload private debug APK artifact
+      - name: Upload debug APK artifact
         uses: actions/upload-artifact@v6
         with:
           name: ARAZO-Android-${{ steps.version.outputs.version }}-debug
