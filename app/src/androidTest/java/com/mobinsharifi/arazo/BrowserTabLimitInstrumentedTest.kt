@@ -1,9 +1,6 @@
 package com.mobinsharifi.arazo
 
 import android.content.Context
-import android.view.View
-import android.view.ViewGroup
-import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,58 +12,36 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BrowserTabLimitInstrumentedTest {
-    private val store: BrowserSessionStore by lazy {
-        BrowserSessionStore(ApplicationProvider.getApplicationContext<Context>())
-    }
+    private val context by lazy { ApplicationProvider.getApplicationContext<Context>() }
+    private val store by lazy { BrowserSessionStore(context) }
+    private val uiStore by lazy { BrowserUiSettingsStore(context) }
 
     @Before
-    fun clearSavedSession() { store.clear() }
+    fun clearSavedSession() {
+        store.clear()
+        uiStore.saveJson("{}")
+    }
 
     @After
-    fun clearSavedSessionAfterTest() { store.clear() }
+    fun clearSavedSessionAfterTest() {
+        store.clear()
+        uiStore.saveJson("{}")
+    }
 
     @Test
     fun browserNeverCreatesMoreThanEightConcurrentTabs() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
-                repeat(MainActivity.MAX_TABS - 1) {
-                    findViewWithDescription(root, "بیشتر")!!.performClick()
-                    val title = findText(root, "تب جدید")!!
-                    (title.parent.parent as View).performClick()
-                }
-                assertEquals(
-                    MainActivity.MAX_TABS.toString(),
-                    activity.findViewById<TextView>(R.id.browser_tabs).text.toString()
-                )
-                findViewWithDescription(root, "بیشتر")!!.performClick()
-                val title = findText(root, "تب جدید")!!
-                (title.parent.parent as View).performClick()
-                assertEquals(
-                    MainActivity.MAX_TABS.toString(),
-                    activity.findViewById<TextView>(R.id.browser_tabs).text.toString()
-                )
+            scenario.awaitChromeSnapshot()
+            repeat(MainActivity.MAX_TABS - 1) {
+                scenario.clickChrome("btnNewTab")
+                scenario.awaitTabCount(it + 2)
             }
+            assertEquals(MainActivity.MAX_TABS, scenario.awaitTabCount(MainActivity.MAX_TABS).tabsCount())
+            scenario.clickChrome("btnNewTab")
+            assertEquals(
+                MainActivity.MAX_TABS,
+                scenario.awaitChromeSnapshot().tabsCount()
+            )
         }
-    }
-
-    private fun findViewWithDescription(view: View, expected: String): View? {
-        if (view.contentDescription?.toString() == expected) return view
-        if (view is ViewGroup) {
-            for (index in 0 until view.childCount) {
-                findViewWithDescription(view.getChildAt(index), expected)?.let { return it }
-            }
-        }
-        return null
-    }
-
-    private fun findText(view: View, expected: String): TextView? {
-        if (view is TextView && view.text?.toString() == expected) return view
-        if (view is ViewGroup) {
-            for (index in 0 until view.childCount) {
-                findText(view.getChildAt(index), expected)?.let { return it }
-            }
-        }
-        return null
     }
 }
