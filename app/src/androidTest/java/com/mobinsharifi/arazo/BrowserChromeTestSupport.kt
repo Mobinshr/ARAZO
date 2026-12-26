@@ -40,7 +40,7 @@ internal fun ActivityScenario<MainActivity>.awaitChromeSnapshot(
     var last: JSONObject? = null
     while (System.currentTimeMillis() < deadline) {
         val raw = evaluateChrome(
-            "typeof window.__arazoTestSnapshot === 'function' ? JSON.stringify(window.__arazoTestSnapshot()) : null"
+            "JSON.stringify({href:location.href,readyState:document.readyState,title:document.title,hasSnapshot:typeof window.__arazoTestSnapshot==='function',htmlLength:document.documentElement?document.documentElement.outerHTML.length:0,snapshot:typeof window.__arazoTestSnapshot==='function'?window.__arazoTestSnapshot():null})"
         )
         val decoded = when (raw) {
             is String -> runCatching { JSONObject(raw) }.getOrNull()
@@ -48,8 +48,9 @@ internal fun ActivityScenario<MainActivity>.awaitChromeSnapshot(
             else -> null
         }
         if (decoded != null) {
+            val snapshot = decoded.optJSONObject("snapshot")
             last = decoded
-            if (predicate(decoded)) return decoded
+            if (snapshot != null && predicate(snapshot)) return snapshot
         }
         Thread.sleep(100)
     }
