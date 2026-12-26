@@ -239,6 +239,12 @@ svg{width:18px;height:18px;display:block;flex-shrink:0}
   background:rgba(99,102,241,.16);
   color:#a5b4fc;
 }
+.tab-panel-actions{display:flex;align-items:center;gap:6px;min-width:0}
+.panel-action-btn{
+  border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text-dim);
+  border-radius:8px;padding:5px 8px;font-family:inherit;font-size:10px;white-space:nowrap;cursor:pointer;
+}
+.panel-action-btn:active{transform:scale(.97);color:var(--text)}
 
 .tab-list{
   overflow-y:auto;
@@ -783,7 +789,11 @@ html,body{background:transparent;}
   <div class="tab-panel" id="tabPanel">
     <div class="tab-panel-head">
       <span>تب‌های باز</span>
-      <span class="tab-panel-badge" id="panelCount">1</span>
+      <div class="tab-panel-actions">
+        <button class="panel-action-btn" id="btnBookmarks" type="button">نشانک‌ها</button>
+        <button class="panel-action-btn" id="btnHistory" type="button">تاریخچه</button>
+        <span class="tab-panel-badge" id="panelCount">1</span>
+      </div>
     </div>
     <div class="tab-list" id="tabList"></div>
   </div>
@@ -1081,6 +1091,17 @@ html,body{background:transparent;}
           </div>
 
           <div class="settings-section">
+            <h3>مرور پیشرفته</h3>
+            <div class="setting-row">
+              <div class="info">
+                <div class="label">نمایش دسکتاپ</div>
+                <div class="desc">درخواست نسخه دسکتاپ وب‌سایت بازشده</div>
+              </div>
+              <button class="btn-primary" id="btnDesktopMode" type="button">تغییر حالت</button>
+            </div>
+          </div>
+
+          <div class="settings-section">
             <h3>توسعه‌دهنده</h3>
 
             <div class="setting-row">
@@ -1114,6 +1135,7 @@ html,body{background:transparent;}
             <div class="kv-row"><span class="k">فونت</span><span class="v">Vazirmatn</span></div>
             <div class="kv-row"><span class="k">زبان</span><span class="v">فارسی (RTL)</span></div>
             <div class="kv-row"><span class="k">ذخیره‌سازی</span><span class="v">ذخیره‌سازی امن اندروید</span></div>
+            <button class="btn-primary" id="btnCheckUpdates" type="button" style="width:100%;margin-top:16px">بررسی به‌روزرسانی</button>
           </div>
         </div>
 
@@ -1216,7 +1238,7 @@ function resetAllSettings(){if(!window.confirm('همه تنظیمات به حا�
 function closeAllTransientUi(){closeSettings();closeTabPanel();}
 addressInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();navigate(addressInput.value);}});
 addressInput.addEventListener('focus',()=>addressInput.select());
-$('#btnBack').addEventListener('click',goBack);$('#btnForward').addEventListener('click',goForward);$('#btnRefresh').addEventListener('click',reloadTab);$('#btnHome').addEventListener('click',showHome);$('#btnStar').addEventListener('click',toggleBookmark);$('#btnTabCount').addEventListener('click',e=>{e.stopPropagation();if(tabPanel.classList.contains('open'))closeTabPanel();else openTabPanel();});$('#btnNewTab').addEventListener('click',()=>createTab());$('#btnTheme').addEventListener('click',()=>{settings.theme=settings.theme==='dark'?'light':'dark';saveSettings();applySettings();syncSettingsUI();toast(settings.theme==='light'?'پوسته روشن فعال شد ☀️':'پوسته تاریک فعال شد 🌙');});$('#btnSettings').addEventListener('click',openSettings);$('#settingsClose').addEventListener('click',closeSettings);settingsOverlay.addEventListener('click',e=>{if(e.target===settingsOverlay)closeSettings();});
+$('#btnBack').addEventListener('click',goBack);$('#btnForward').addEventListener('click',goForward);$('#btnRefresh').addEventListener('click',reloadTab);$('#btnHome').addEventListener('click',showHome);$('#btnStar').addEventListener('click',toggleBookmark);$('#btnTabCount').addEventListener('click',e=>{e.stopPropagation();if(tabPanel.classList.contains('open'))closeTabPanel();else openTabPanel();});$('#btnNewTab').addEventListener('click',()=>createTab());$('#btnBookmarks').addEventListener('click',()=>{closeTabPanel();nativeCall('showBookmarks');});$('#btnHistory').addEventListener('click',()=>{closeTabPanel();nativeCall('showHistory');});$('#btnDesktopMode').addEventListener('click',()=>nativeCall('toggleDesktopMode'));$('#btnCheckUpdates').addEventListener('click',()=>nativeCall('checkForUpdates'));$('#btnTheme').addEventListener('click',()=>{settings.theme=settings.theme==='dark'?'light':'dark';saveSettings();applySettings();syncSettingsUI();toast(settings.theme==='light'?'پوسته روشن فعال شد ☀️':'پوسته تاریک فعال شد 🌙');});$('#btnSettings').addEventListener('click',openSettings);$('#settingsClose').addEventListener('click',closeSettings);settingsOverlay.addEventListener('click',e=>{if(e.target===settingsOverlay)closeSettings();});
 $('#settingsNav').addEventListener('click',e=>{const btn=e.target.closest('.settings-nav-item');if(!btn)return;const pane=btn.dataset.pane;document.querySelectorAll('.settings-nav-item').forEach(b=>b.classList.toggle('active',b===btn));document.querySelectorAll('.settings-pane').forEach(p=>p.classList.toggle('active',p.dataset.pane===pane));scheduleViewportSync();});
 document.querySelectorAll('#settingStartup button').forEach(b=>b.addEventListener('click',()=>{settings.startupBehavior=b.dataset.value;saveSettings();setSegmented('settingStartup',settings.startupBehavior);}));
 $('#settingNewTab').addEventListener('change',e=>{settings.newTabBehavior=e.target.value;saveSettings();$('#newTabCustomRow').style.display=settings.newTabBehavior==='custom'?'':'none';});$('#settingNewTabCustom').addEventListener('change',e=>{settings.newTabCustomUrl=e.target.value.trim();saveSettings();});$('#settingHome').addEventListener('change',e=>{settings.homePage=normalizeHome(e.target.value);saveSettings();e.target.value=settings.homePage===HOME_URL?'':settings.homePage;toast('صفحه خانه به‌روزرسانی شد');});
