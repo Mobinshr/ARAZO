@@ -737,62 +737,17 @@ class MainActivity : Activity() {
     }
 
     private fun renderCurrentTab() {
-        if (isMorePageVisible) {
-            showMorePage()
-            return
-        }
         val tab = currentTab() ?: return
-        contentFrame.removeAllViews()
-        if (tab.isHome) {
-            addressInput.setText("")
-            contentFrame.addView(buildHomeView(), FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            ))
-        } else {
-            (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
-            contentFrame.addView(tab.webView, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            ))
-            addressInput.setText(tab.url)
+        tabs.forEach { candidate ->
+            if (candidate.webView.parent === root) root.removeView(candidate.webView)
         }
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            progressTintList = ColorStateList.valueOf(accentBright)
-            progressBackgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
-            max = 100
-            progress = 0
-            visibility = if (!tab.isHome && tab.webView.progress < 100) View.VISIBLE else View.GONE
-        }
-        contentFrame.addView(progressBar, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP
-        ))
-        tabCountView.text = tabs.size.toString()
-        updateNavigationControls()
-        updateBookmarkState()
-        updateSecurityIndicator(if (tab.isHome) "" else tab.url)
+        updateActiveWebViewLayout()
+        persistSession()
+        pushBrowserState()
     }
 
     private fun updateSecurityIndicator(url: String) {
-        when (BrowserTransportSecurity.classify(url)) {
-            BrowserTransportSecurity.SECURE -> {
-                securityIndicator.text = "HTTPS"
-                securityIndicator.contentDescription = "اتصال رمزنگاری‌شدهٔ HTTPS"
-                securityIndicator.setTextColor(successGreen)
-                securityIndicator.visibility = View.VISIBLE
-            }
-            BrowserTransportSecurity.INSECURE -> {
-                securityIndicator.text = "HTTP"
-                securityIndicator.contentDescription = "اتصال ناامن HTTP؛ داده‌ها رمزنگاری نمی‌شوند"
-                securityIndicator.setTextColor(Color.rgb(255, 115, 115))
-                securityIndicator.visibility = View.VISIBLE
-            }
-            BrowserTransportSecurity.UNKNOWN -> {
-                securityIndicator.text = ""
-                securityIndicator.contentDescription = ""
-                securityIndicator.visibility = View.GONE
-            }
-        }
+        pushBrowserState()
     }
 
     private fun buildHomeView(): View {
@@ -808,15 +763,29 @@ class MainActivity : Activity() {
         }
         tab.isHome = false
         tab.url = url
+        tab.title = url
         tab.isLoaded = true
         tab.webView.loadUrl(url)
         renderCurrentTab()
         persistSession()
+        notifyChromeProgress(5, "در حال بارگذاری…")
     }
 
     private fun showHome() {
+        val configured = uiSettings.optString("homePage", "arazo://home").trim()
+        if (configured.isNotBlank() && !configured.equals("arazo://home", true)) {
+            runCatching { BrowserUrlResolver.resolve(configured, storage.searchEngine()) }
+                .onSuccess { loadUrl(it) }
+                .onFailure { toast("نشانی صفحهٔ خانه معتبر نیست.") }
+            return
+        }
         val tab = currentTab() ?: return
+        tab.webView.stopLoading()
         tab.isHome = true
+        tab.url = ""
+        tab.title = "صفحهٔ اصلی ARAZO"
+        tab.isLoaded = false
+        notifyChromeProgress(100, "آماده")
         renderCurrentTab()
     }
 
@@ -831,21 +800,11 @@ class MainActivity : Activity() {
     }
 
     private fun updateNavigationControls() {
-        val tab = currentTab() ?: return
-        tabCountView.text = tabs.size.toString()
-        if (tab.isHome) progressBar.visibility = View.GONE
-        backNavIcon.setTint(if (!tab.isHome && tab.webView.canGoBack()) accentBright else mutedText)
-        forwardNavIcon.setTint(if (!tab.isHome && tab.webView.canGoForward()) accentBright else mutedText)
-        homeNavIcon.setTint(if (tab.isHome) accentBright else softText)
-        updateBookmarkState()
+        pushBrowserState()
     }
 
     private fun updateBookmarkState() {
-        val tab = currentTab() ?: return
-        bookmarkButton.setFilled(!tab.isHome && storage.isBookmarked(tab.url))
-        bookmarkButton.setTint(
-            if (!tab.isHome && storage.isBookmarked(tab.url)) accentBright else mutedText
-        )
+        pushBrowserState()
     }
 
     private fun toggleBookmark() {
@@ -915,9 +874,25 @@ class MainActivity : Activity() {
         renderCurrentTab()
         currentTab()?.let { loadTabIfNeeded(it) }
         persistSession()
+        pushBrowserState()
     }
 
     private fun closeTab(id: Long) {
+        val index = tabs.indexOfFirst { it.id == id }
+        if (index < 0) return
+        if (uiSettings.optBoolean("tabCloseWarning", false) && tabs.size > 1) {
+            AlertDialog.Builder(this)
+                .setTitle("بستن برگه")
+                .setMessage("این برگه بسته شود؟")
+                .setPositiveButton("بستن") { _, _ -> closeTabImmediately(id) }
+                .setNegativeButton("انصراف", null)
+                .show()
+            return
+        }
+        closeTabImmediately(id)
+    }
+
+    private fun closeTabImmediately(id: Long) {
         val index = tabs.indexOfFirst { it.id == id }
         if (index < 0) return
         val removed = tabs.removeAt(index)
@@ -932,6 +907,7 @@ class MainActivity : Activity() {
         renderCurrentTab()
         currentTab()?.let { loadTabIfNeeded(it) }
         persistSession()
+        pushBrowserState()
     }
 
     private fun currentTab(): BrowserTab? = tabs.firstOrNull { it.id == currentTabId }
