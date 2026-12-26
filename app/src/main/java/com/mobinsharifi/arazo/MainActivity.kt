@@ -683,7 +683,7 @@ class MainActivity : Activity() {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             setOnClickListener { showMorePage() }
         }
-        repeat(2) {
+        repeat(2) { rowIndex ->
             val dotRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
@@ -702,7 +702,7 @@ class MainActivity : Activity() {
             grid.addView(dotRow, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, dp(10)
             ).apply {
-                if (dotRow.parent != null) topMargin = dp(1)
+                if (rowIndex > 0) topMargin = dp(1)
             })
         }
         return grid
@@ -719,7 +719,7 @@ class MainActivity : Activity() {
             isFillViewport = true
             clipToPadding = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
         }
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -932,24 +932,6 @@ class MainActivity : Activity() {
         tab.webView.settings.loadWithOverviewMode = isDesktop
         tab.webView.reload()
         toast(if (isDesktop) "نمایش موبایل فعال شد." else "نمایش دسکتاپ درخواست شد.")
-    }
-
-    private fun showSettingsDialog() {
-        val options = arrayOf(
-            "موتور جست‌وجو: " + storage.searchEngine().displayName,
-            "پاک‌کردن داده‌های مرور",
-            "بررسی به‌روزرسانی",
-            "دربارهٔ ARAZO"
-        )
-        AlertDialog.Builder(this).setTitle("تنظیمات ARAZO")
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> chooseSearchEngine()
-                    1 -> confirmClearBrowsingData()
-                    2 -> checkForUpdates(showFeedback = true, force = true)
-                    3 -> showAboutDialog()
-                }
-            }.setNegativeButton("بستن", null).show()
     }
 
     private fun chooseSearchEngine() {
