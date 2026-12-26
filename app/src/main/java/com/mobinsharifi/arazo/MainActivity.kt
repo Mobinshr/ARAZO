@@ -147,43 +147,75 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(16), dp(8), dp(14), dp(6))
+            setPadding(dp(16), dp(9), dp(14), dp(8))
         }
         brandRow.addView(TextView(this).apply {
             text = "A"
-            textSize = 19f
+            textSize = 20f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(accentBright, accent, Color.rgb(76, 61, 190))
-            ).apply { cornerRadius = dp(13).toFloat() }
-        }, LinearLayout.LayoutParams(dp(36), dp(36)))
-        brandRow.addView(TextView(this).apply {
+            ).apply {
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.argb(90, 205, 198, 255))
+            }
+            elevation = dp(3).toFloat()
+        }, LinearLayout.LayoutParams(dp(40), dp(40)))
+        val brandCopy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(dp(11), 0, 0, 0)
+        }
+        brandCopy.addView(TextView(this).apply {
             text = "ARAZO"
             textSize = 17f
             typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = 0.08f
+            letterSpacing = 0.10f
             setTextColor(textColor)
-            setPadding(dp(10), 0, 0, 0)
-        }, LinearLayout.LayoutParams(0, dp(40), 1f))
-        brandRow.addView(actionText("↻", "بررسی به‌روزرسانی") {
-            checkForUpdates(showFeedback = true)
-        }, LinearLayout.LayoutParams(dp(42), dp(40)))
-        brandRow.addView(actionText("⋮", "منوی مرورگر") {
-            showBrowserMenu()
-        }, LinearLayout.LayoutParams(dp(42), dp(40)))
+        })
+        brandCopy.addView(TextView(this).apply {
+            text = "مرورگر وب فارسی"
+            textSize = 10f
+            setTextColor(mutedText)
+            setPadding(0, dp(1), 0, 0)
+        })
+        brandRow.addView(brandCopy, LinearLayout.LayoutParams(0, dp(42), 1f))
+        brandRow.addView(actionText("↻", "بررسی به‌روزرسانی").apply {
+            textSize = 20f
+            background = rounded(panelRaised, 14, border)
+        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(7) })
+        brandRow.addView(actionText("⋮", "منوی مرورگر").apply {
+            textSize = 21f
+            background = rounded(panelRaised, 14, border)
+        }, LinearLayout.LayoutParams(dp(40), dp(40)))
         root.addView(brandRow, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(58)
         ))
 
         val addressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(12), dp(4), dp(12), dp(10))
+            setPadding(dp(14), dp(5), dp(14), dp(12))
         }
+        val addressShell = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(dp(12), 0, dp(9), 0)
+            background = rounded(panel, 18, border)
+        }
+        addressShell.addView(TextView(this).apply {
+            text = "⌕"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(accentBright)
+            contentDescription = "جست‌وجو"
+        }, LinearLayout.LayoutParams(dp(30), dp(48)))
         addressInput = EditText(this).apply {
             id = R.id.browser_address
             hint = "جست‌وجو یا نشانی وب را وارد کن"
@@ -196,8 +228,8 @@ class MainActivity : Activity() {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
             gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
-            setPadding(dp(15), 0, dp(12), 0)
-            background = rounded(panel, 16, border)
+            setPadding(dp(7), 0, dp(7), 0)
+            setBackgroundColor(Color.TRANSPARENT)
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_GO ||
                     actionId == EditorInfo.IME_ACTION_DONE
@@ -207,12 +239,19 @@ class MainActivity : Activity() {
                 } else false
             }
         }
-        addressRow.addView(addressInput, LinearLayout.LayoutParams(0, dp(48), 1f))
-        val goButton = actionText("↗", "رفتن به نشانی") { submitAddress() }
-        goButton.background = rounded(accent, 14)
-        goButton.setTextColor(Color.WHITE)
-        addressRow.addView(goButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
-            leftMargin = dp(8)
+        addressShell.addView(addressInput, LinearLayout.LayoutParams(0, dp(50), 1f))
+        addressRow.addView(addressShell, LinearLayout.LayoutParams(0, dp(52), 1f))
+        val goButton = actionText("↗", "رفتن به نشانی") { submitAddress() }.apply {
+            textSize = 22f
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(accentBright, accent)
+            ).apply { cornerRadius = dp(17).toFloat() }
+            setTextColor(Color.WHITE)
+            elevation = dp(2).toFloat()
+        }
+        addressRow.addView(goButton, LinearLayout.LayoutParams(dp(52), dp(52)).apply {
+            leftMargin = dp(9)
         })
         root.addView(addressRow)
 
@@ -228,27 +267,66 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setBackgroundColor(panel)
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = rounded(panel, 21, border)
+            setPadding(dp(6), dp(4), dp(6), dp(4))
+            elevation = dp(5).toFloat()
         }
-        bottomBar.addView(actionText("‹", "بازگشت") { goBack() }, equalBottomLayout())
-        bottomBar.addView(actionText("›", "جلو") { goForward() }, equalBottomLayout())
-        bottomBar.addView(actionText("⌂", "خانه") { showHome() }, equalBottomLayout())
+        bottomBar.addView(navigationItem(
+            actionText("‹", "بازگشت") { goBack() }, "بازگشت"
+        ) { goBack() }, equalBottomLayout())
+        bottomBar.addView(navigationItem(
+            actionText("›", "جلو") { goForward() }, "جلو"
+        ) { goForward() }, equalBottomLayout())
+        bottomBar.addView(navigationItem(
+            actionText("⌂", "خانه") { showHome() }, "خانه"
+        ) { showHome() }, equalBottomLayout())
         bookmarkButton = actionText("☆", "افزودن نشانک") { toggleBookmark() }
-        bottomBar.addView(bookmarkButton, equalBottomLayout())
-        tabCountView = actionText("1", "مدیریت برگه‌ها") { showTabsDialog() }
-        tabCountView.id = R.id.browser_tabs
-        bottomBar.addView(tabCountView, equalBottomLayout())
+        bottomBar.addView(navigationItem(bookmarkButton, "نشانک") { toggleBookmark() }, equalBottomLayout())
+        tabCountView = actionText("1", "مدیریت برگه‌ها") { showTabsDialog() }.apply {
+            id = R.id.browser_tabs
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        bottomBar.addView(navigationItem(tabCountView, "برگه‌ها") { showTabsDialog() }, equalBottomLayout())
         root.addView(bottomBar, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(54)
-        ))
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(62)
+        ).apply {
+            leftMargin = dp(12)
+            rightMargin = dp(12)
+            topMargin = dp(3)
+            bottomMargin = dp(6)
+        })
 
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
     }
 
     private fun equalBottomLayout(): LinearLayout.LayoutParams =
-        LinearLayout.LayoutParams(0, dp(46), 1f)
+        LinearLayout.LayoutParams(0, dp(52), 1f)
+
+    private fun navigationItem(icon: TextView, caption: String, action: () -> Unit): View {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            isClickable = true
+            isFocusable = true
+            background = rounded(Color.TRANSPARENT, 13)
+            setOnClickListener { action() }
+            addView(icon, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(29)
+            ))
+            addView(TextView(this@MainActivity).apply {
+                text = caption
+                textSize = 9.5f
+                gravity = Gravity.CENTER
+                setTextColor(mutedText)
+                maxLines = 1
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(17)
+            ))
+        }
+    }
 
     private fun actionText(label: String, description: String, action: () -> Unit): TextView {
         return TextView(this).apply {
@@ -461,37 +539,66 @@ class MainActivity : Activity() {
     }
 
     private fun buildHomeView(): View {
-        val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(20), dp(28), dp(20), dp(28))
+            setPadding(dp(18), dp(18), dp(18), dp(24))
         }
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(20), dp(27), dp(20), dp(27))
+            gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(22), dp(23), dp(22), dp(24))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(54, 46, 133), Color.rgb(35, 43, 91), Color.rgb(24, 31, 54))
-            ).apply { cornerRadius = dp(24).toFloat() }
+                intArrayOf(Color.rgb(66, 57, 153), Color.rgb(37, 45, 99), Color.rgb(19, 28, 49))
+            ).apply {
+                cornerRadius = dp(25).toFloat()
+                setStroke(dp(1), Color.rgb(69, 76, 133))
+            }
+            elevation = dp(3).toFloat()
         }
         hero.addView(TextView(this).apply {
+            text = "مرورگر همراه تو"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(225, 222, 255))
+            setPadding(dp(11), dp(5), dp(11), dp(5))
+            background = rounded(Color.argb(36, 255, 255, 255), 20)
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, dp(27)
+        ).apply { bottomMargin = dp(14) })
+        hero.addView(TextView(this).apply {
             text = "ARAZO"
-            textSize = 30f
+            textSize = 29f
             letterSpacing = 0.12f
             typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
+            gravity = Gravity.RIGHT
             setTextColor(Color.WHITE)
         })
         hero.addView(TextView(this).apply {
             text = "دنیای وب، در دسترس تو"
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(222, 222, 255))
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.RIGHT
+            setTextColor(Color.rgb(236, 235, 255))
             setPadding(0, dp(7), 0, 0)
         })
-        page.addView(hero)
+        hero.addView(TextView(this).apply {
+            text = "جست‌وجو کن، بخوان و چیزهای تازه کشف کن."
+            textSize = 12f
+            gravity = Gravity.RIGHT
+            setTextColor(Color.rgb(194, 198, 230))
+            setPadding(0, dp(8), 0, 0)
+        })
+        page.addView(hero, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
 
         page.addView(sectionTitle("دسترسی سریع"))
         val quickSites = listOf(
@@ -507,10 +614,10 @@ class MainActivity : Activity() {
             }
             rowItems.forEach { site ->
                 row.addView(siteCard(site.first, site.second) { loadUrl(site.third) },
-                    LinearLayout.LayoutParams(0, dp(82), 1f).apply {
+                    LinearLayout.LayoutParams(0, dp(86), 1f).apply {
                         rightMargin = dp(5)
                         leftMargin = dp(5)
-                        bottomMargin = dp(10)
+                        bottomMargin = dp(9)
                     })
             }
             if (rowItems.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
@@ -523,12 +630,12 @@ class MainActivity : Activity() {
         }
         quickActions.addView(pill("☆  نشانک‌ها") {
             showEntries(storage.bookmarks(), "نشانک‌ها", true)
-        }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { leftMargin = dp(5) })
+        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
         quickActions.addView(pill("◷  تاریخچه") {
             showEntries(storage.history(), "تاریخچه", false)
-        }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(5) })
+        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
         page.addView(quickActions, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
         ))
 
         val bookmarks = storage.bookmarks().take(5)
@@ -539,11 +646,11 @@ class MainActivity : Activity() {
             }
         }
         page.addView(TextView(this).apply {
-            text = "مرور امن‌تر و ساده‌تر با ARAZO"
-            textSize = 11f
+            text = "ARAZO  ·  همراه تو در وب"
+            textSize = 10f
             gravity = Gravity.CENTER
             setTextColor(mutedText)
-            setPadding(0, dp(28), 0, dp(4))
+            setPadding(0, dp(27), 0, dp(6))
         })
         scroll.addView(page)
         return scroll
@@ -553,36 +660,66 @@ class MainActivity : Activity() {
         text = value
         textSize = 14f
         typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
         setTextColor(softText)
-        setPadding(dp(2), dp(25), dp(2), dp(12))
+        setPadding(dp(3), dp(23), dp(3), dp(11))
     }
 
     private fun siteCard(symbol: String, name: String, action: () -> Unit): View {
+        val tones = when (name) {
+            "Google" -> intArrayOf(Color.rgb(66, 133, 244), Color.rgb(41, 91, 190))
+            "YouTube" -> intArrayOf(Color.rgb(255, 78, 78), Color.rgb(190, 38, 58))
+            "Wikipedia" -> intArrayOf(Color.rgb(95, 111, 130), Color.rgb(52, 65, 83))
+            else -> intArrayOf(Color.rgb(37, 180, 151), Color.rgb(23, 120, 115))
+        }
+        val subtitle = when (name) {
+            "Google" -> "google.com"
+            "YouTube" -> "youtube.com"
+            "Wikipedia" -> "fa.wikipedia.org"
+            else -> "aparat.com"
+        }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = rounded(panel, 17, border)
+            setPadding(dp(13), dp(10), dp(13), dp(10))
+            background = rounded(panel, 18, border)
             isClickable = true
             isFocusable = true
+            elevation = dp(1).toFloat()
             setOnClickListener { action() }
         }
         card.addView(TextView(this).apply {
             text = symbol
-            textSize = 16f
+            textSize = 17f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = rounded(accent, 12)
-        }, LinearLayout.LayoutParams(dp(38), dp(38)))
-        card.addView(TextView(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, tones
+            ).apply { cornerRadius = dp(13).toFloat() }
+        }, LinearLayout.LayoutParams(dp(40), dp(40)))
+        val siteCopy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(dp(10), 0, 0, 0)
+        }
+        siteCopy.addView(TextView(this).apply {
             text = name
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(textColor)
-            setPadding(dp(10), 0, 0, 0)
+            maxLines = 1
         })
+        siteCopy.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 9.5f
+            setTextColor(mutedText)
+            setPadding(0, dp(3), 0, 0)
+            maxLines = 1
+        })
+        card.addView(siteCopy, LinearLayout.LayoutParams(0, dp(42), 1f))
         return card
     }
 
@@ -590,9 +727,10 @@ class MainActivity : Activity() {
         TextView(this).apply {
             text = label
             textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(softText)
-            background = rounded(panelRaised, 14, border)
+            background = rounded(panelRaised, 16, border)
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
@@ -602,8 +740,8 @@ class MainActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(panel, 12)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(panel, 16, border)
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
