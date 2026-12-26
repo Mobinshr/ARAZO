@@ -81,14 +81,14 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK build tools
+      - name: Verify preinstalled Android 35 build tools
         if: steps.existing.outputs.exists != 'true'
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android 35 build tools
-        if: steps.existing.outputs.exists != 'true'
+        shell: bash
         run: |
-          sdkmanager "platform-tools" "build-tools;35.0.0" "platforms;android-35"
+          set -euo pipefail
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
+          echo "Android build-tools 35.0.0 are available on the GitHub-hosted runner."
 
       - name: Restore permanent Mobin Apps signing bundle
         if: steps.existing.outputs.exists != 'true'
