@@ -1157,6 +1157,9 @@ class MainActivity : Activity() {
     }
 
     private fun removeLegacyChatSettings() {
+        val migration = getSharedPreferences("arazo_browser_migration", MODE_PRIVATE)
+        if (migration.getBoolean("legacy_chat_cleared", false)) return
+
         runCatching {
             getSharedPreferences("arazo_private_settings", MODE_PRIVATE)
                 .edit()
@@ -1169,6 +1172,11 @@ class MainActivity : Activity() {
                 keyStore.deleteEntry("arazo_api_key_v1")
             }
         }
+        getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit()
+            .remove(LAST_UPDATE_CHECK)
+            .remove(DEFERRED_UPDATE_VERSION)
+            .apply()
+        migration.edit().putBoolean("legacy_chat_cleared", true).apply()
     }
 
     private fun cleanupStaleUpdateFiles() {
