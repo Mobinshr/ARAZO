@@ -69,8 +69,9 @@ jobs:
           test -s dist/unsigned/app-release-unsigned.apk
           echo "CI run: ${{ github.event.workflow_run.id }}"
           echo "CI tested commit: ${{ github.event.workflow_run.head_sha }}"
-          echo "Release commit: $GITHUB_SHA"
-          test "$GITHUB_SHA" = "${{ github.event.workflow_run.head_sha }}"
+          CHECKED_OUT_SHA="$(git rev-parse HEAD)"
+          echo "Release commit: $CHECKED_OUT_SHA"
+          test "$CHECKED_OUT_SHA" = "${{ github.event.workflow_run.head_sha }}"
           cp dist/unsigned/app-release-unsigned.apk "$RUNNER_TEMP/ARAZO-unsigned.apk"
 
       - name: Set up JDK 17 for signing verification
