@@ -179,7 +179,7 @@ class MainActivity : Activity() {
         root = FrameLayout(this).apply {
             id = R.id.browser_content
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
