@@ -169,7 +169,10 @@ class MainActivity : Activity() {
                 val custom = uiSettings.optString("newTabCustomUrl", "").trim()
                 if (custom.isBlank()) openConfiguredHomeTab()
                 else runCatching { BrowserUrlResolver.resolve(custom, storage.searchEngine()) }
-                    .onSuccess { createTab(showHome = false, initialUrl = it) }
+                    .onSuccess {
+                        if (it == "arazo://home") openConfiguredHomeTab()
+                        else createTab(showHome = false, initialUrl = it)
+                    }
                     .onFailure { toast("نشانی تب جدید معتبر نیست.") }
             }
             else -> openConfiguredHomeTab()
