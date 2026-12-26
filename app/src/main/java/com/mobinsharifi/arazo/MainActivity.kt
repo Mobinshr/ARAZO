@@ -609,12 +609,9 @@ class MainActivity : Activity() {
                 tab.isHome = false
                 tab.isLoaded = true
                 tab.url = url
-                if (currentTabId == tab.id) updateSecurityIndicator(url)
                 if (currentTabId == tab.id) {
-                    addressInput.setText(url)
-                    progressBar.visibility = View.VISIBLE
-                    progressBar.progress = 8
-                    updateNavigationControls()
+                    notifyChromeProgress(8, "در حال بارگذاری…")
+                    pushBrowserState()
                 }
             }
 
@@ -624,12 +621,8 @@ class MainActivity : Activity() {
                 storage.addHistory(tab.title, url)
                 persistSession()
                 if (currentTabId == tab.id) {
-                    addressInput.setText(url)
-                    updateSecurityIndicator(url)
-                    addressInput.setSelection(addressInput.text.length)
-                    progressBar.visibility = View.GONE
-                    updateNavigationControls()
-                    updateBookmarkState()
+                    notifyChromeProgress(100, "بارگذاری شد")
+                    pushBrowserState()
                 }
             }
 
@@ -646,7 +639,7 @@ class MainActivity : Activity() {
                 error: WebResourceError
             ) {
                 if (request.isForMainFrame && currentTabId == tab.id) {
-                    progressBar.visibility = View.GONE
+                    notifyChromeProgress(100, "بارگذاری ناموفق")
                     toast("بارگذاری صفحه ناموفق بود. اینترنت را بررسی کن.")
                 }
             }
@@ -685,8 +678,8 @@ class MainActivity : Activity() {
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 if (currentTabId == tab.id) {
-                    progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
-                    progressBar.progress = newProgress
+                    val status = if (newProgress >= 100) "بارگذاری شد" else "در حال بارگذاری…"
+                    notifyChromeProgress(newProgress, status)
                 }
             }
 
@@ -1361,8 +1354,7 @@ class MainActivity : Activity() {
         getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit()
             .putBoolean(HIDE_BOTTOM_BAR, hidden)
             .apply()
-        bottomBar.visibility = if (hidden || isMorePageVisible) View.GONE else View.VISIBLE
-        toast(if (hidden) "نوار پایین پس از بازگشت پنهان می‌شود." else "نوار پایین نمایش داده می‌شود.")
+        toast(if (hidden) "نوار پایین پنهان شد." else "نوار پایین نمایش داده می‌شود.")
     }
 
     private fun toggleDesktopMode() {
@@ -1431,18 +1423,33 @@ class MainActivity : Activity() {
     }
 
     private fun clearBrowsingData() {
-        storage.clearHistory()
-        tabs.forEach {
-            it.webView.clearHistory()
-            it.webView.clearCache(true)
-            it.webView.clearFormData()
+        val selected = currentTab()
+        tabs.filter { it !== selected }.forEach { tab ->
+            (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
+            runCatching { tab.webView.stopLoading() }
+            runCatching { tab.webView.destroy() }
         }
+        tabs.clear()
+        if (selected != null) {
+            selected.webView.clearHistory()
+            selected.webView.clearCache(true)
+            selected.webView.clearFormData()
+            selected.isHome = true
+            selected.isLoaded = false
+            selected.url = ""
+            selected.title = "صفحهٔ اصلی ARAZO"
+            tabs.add(selected)
+            currentTabId = selected.id
+        }
+        storage.clearHistory()
+        sessionStore.clear()
         CookieManager.getInstance().removeAllCookies {
             CookieManager.getInstance().flush()
         }
+        CookieManager.getInstance().flush()
         WebStorage.getInstance().deleteAllData()
-        toast("داده‌های مرور پاک شدند.")
-        if (currentTab()?.isHome == true) renderCurrentTab()
+        renderCurrentTab()
+        toast("داده‌های مرور پاک شدند؛ نشانک‌ها حفظ شدند.")
     }
 
     private fun showAboutDialog() {
@@ -1970,8 +1977,16 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (isMorePageVisible) {
-            closeMorePage()
+        if (settingsOverlayOpen && ::chromeView.isInitialized) {
+            chromeView.evaluateJavascript("window.handleAndroidBack && window.handleAndroidBack();", null)
+            settingsOverlayOpen = false
+            chromeView.overlayVisible = tabsOverlayOpen
+            return
+        }
+        if (tabsOverlayOpen && ::chromeView.isInitialized) {
+            chromeView.evaluateJavascript("window.handleAndroidBack && window.handleAndroidBack();", null)
+            tabsOverlayOpen = false
+            chromeView.overlayVisible = settingsOverlayOpen
             return
         }
         val tab = currentTab()
