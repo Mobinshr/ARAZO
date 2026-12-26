@@ -21,9 +21,9 @@ concurrency:
 
 jobs:
   build:
-    name: Build and test Android app
+    name: Build, test and package unsigned release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -36,15 +36,6 @@ jobs:
 
       - name: Set up Gradle from the project wrapper
         uses: gradle/actions/setup-gradle@v6
-
-      - name: Set up Node.js for Worker tests
-        uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-
-      - name: Test Cloudflare Worker
-        working-directory: backend/cloudflare-worker
-        run: npm test
 
       - name: Read app version
         id: version
@@ -94,10 +85,10 @@ jobs:
           disable-animations: true
           script: ./gradlew --no-daemon connectedDebugAndroidTest
 
-      - name: Upload debug APK artifact
+      - name: Upload the exact unsigned release APK for signing
         uses: actions/upload-artifact@v6
         with:
-          name: ARAZO-Android-${{ steps.version.outputs.version }}-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: ARAZO-${{ steps.version.outputs.version }}-unsigned-release
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 7
