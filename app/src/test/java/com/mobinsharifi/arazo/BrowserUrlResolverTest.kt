@@ -45,6 +45,11 @@ class BrowserUrlResolverTest {
     }
 
     @Test
+    fun internalHomeRouteIsRecognized() {
+        assertEquals("arazo://home", BrowserUrlResolver.resolve("arazo://home"))
+    }
+
+    @Test
     fun aboutBlankIsAllowedOnlyAsTheExplicitEmptyPage() {
         assertEquals("about:blank", BrowserUrlResolver.resolve("about:blank"))
     }
