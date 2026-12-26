@@ -159,9 +159,10 @@ internal object UpdateManager {
 
         try {
             var nextUrl = URL(update.assetUrl)
-            if (!nextUrl.toExternalForm().equals(update.assetUrl, ignoreCase = true) ||
+            if (nextUrl.toExternalForm() != update.assetUrl ||
                 !nextUrl.protocol.equals("https", true) ||
-                !nextUrl.host.equals("github.com", true)
+                !nextUrl.host.equals("github.com", true) ||
+                runCatching { nextUrl.toURI().rawUserInfo != null }.getOrDefault(true)
             ) throw SecurityException("نشانی اولیهٔ دانلود مورد اعتماد نیست.")
 
             var finalConnection: HttpURLConnection? = null
@@ -365,7 +366,7 @@ internal object UpdateManager {
 
     private fun isTrustedDownloadHost(url: URL): Boolean {
         if (!url.protocol.equals("https", ignoreCase = true)) return false
-        if (url.userInfo != null) return false
+        if (runCatching { url.toURI().rawUserInfo != null }.getOrDefault(true)) return false
         return TRUSTED_DOWNLOAD_HOSTS.any { it.equals(url.host, ignoreCase = true) }
     }
 
