@@ -4,9 +4,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
+import android.widget.Switch
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -57,6 +59,74 @@ class MainActivityInstrumentedTest {
                 findViewWithDescription(root, "بازگشت به مرورگر")!!.performClick()
                 assertEquals(View.VISIBLE, activity.findViewById<EditText>(R.id.browser_address).visibility)
                 assertNotNull(findViewWithDescription(root, "بیشتر"))
+            }
+        }
+    }
+
+    @Test
+    fun browserChromeExposesConsistentAccessibleControls() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+                listOf(
+                    "بازگشت",
+                    "جلو",
+                    "خانه",
+                    "نشانک",
+                    "برگه‌ها",
+                    "بررسی به‌روزرسانی",
+                    "بیشتر"
+                ).forEach { description ->
+                    assertNotNull("Missing accessible control: $description",
+                        findViewWithDescription(root, description))
+                }
+                assertEquals("", activity.findViewById<EditText>(R.id.browser_address).text.toString())
+                assertEquals("1", activity.findViewById<TextView>(R.id.browser_tabs).text.toString())
+            }
+        }
+    }
+
+    @Test
+    fun bottomBarVisibilitySettingCanBeChangedAndPersistsAcrossRelaunch() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+                findViewWithDescription(root, "بیشتر")!!.performClick()
+
+                val toggle = findViewWithDescription(root, "پنهان‌کردن نوار پایین") as? Switch
+                assertNotNull(toggle)
+                toggle!!.isChecked = false
+                assertFalse(toggle.isChecked)
+                toggle.performClick()
+                assertTrue(toggle.isChecked)
+
+                findViewWithDescription(root, "بازگشت به مرورگر")!!.performClick()
+                assertEquals(
+                    View.GONE,
+                    activity.findViewById<View>(R.id.browser_bottom_bar).visibility
+                )
+            }
+
+            scenario.recreate()
+
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+                assertEquals(
+                    View.GONE,
+                    activity.findViewById<View>(R.id.browser_bottom_bar).visibility
+                )
+                findViewWithDescription(root, "بیشتر")!!.performClick()
+                val toggle = findViewWithDescription(root, "پنهان‌کردن نوار پایین") as? Switch
+                assertNotNull(toggle)
+                assertTrue(toggle!!.isChecked)
+                toggle.performClick()
+                assertFalse(toggle.isChecked)
+
+                findViewWithDescription(root, "بازگشت به مرورگر")!!.performClick()
+                assertEquals(
+                    View.VISIBLE,
+                    activity.findViewById<View>(R.id.browser_bottom_bar).visibility
+                )
             }
         }
     }
