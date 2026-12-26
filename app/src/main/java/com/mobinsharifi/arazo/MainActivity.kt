@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -225,7 +226,22 @@ class MainActivity : Activity() {
                 @Suppress("DEPRECATION")
                 override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = true
 
+                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    Log.i("ARAZO_CHROME", "HTML chrome page started: $url")
+                }
+
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    error: WebResourceError
+                ) {
+                    if (request.isForMainFrame) {
+                        Log.e("ARAZO_CHROME", "HTML chrome load failed: ${request.url} code=${error.errorCode} description=${error.description}")
+                    }
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
+                    Log.i("ARAZO_CHROME", "HTML chrome page finished: $url title=${view.title}")
                     chromePageReady = true
                     pushBrowserState()
                     notifyChromeProgress(100, "آماده")
@@ -233,6 +249,17 @@ class MainActivity : Activity() {
                 }
             }
             webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage): Boolean {
+                    val level = consoleMessage.messageLevel().name
+                    val message = "${consoleMessage.message()} at ${consoleMessage.sourceId()}:${consoleMessage.lineNumber()}"
+                    if (consoleMessage.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                        Log.e("ARAZO_CHROME_JS", message)
+                    } else {
+                        Log.d("ARAZO_CHROME_JS", "$level: $message")
+                    }
+                    return true
+                }
+
                 override fun onJsConfirm(
                     view: WebView,
                     url: String,
