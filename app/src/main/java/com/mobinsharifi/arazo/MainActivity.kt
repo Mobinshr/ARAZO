@@ -123,7 +123,7 @@ class MainActivity : Activity() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
             clipToPadding = false
         }
         val baseLeft = root.paddingLeft
@@ -190,7 +190,7 @@ class MainActivity : Activity() {
             textSize = 14f
             setTextColor(textColor)
             setHintTextColor(mutedText)
-            singleLine = true
+            setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             imeOptions = EditorInfo.IME_ACTION_GO
             layoutDirection = View.LAYOUT_DIRECTION_LTR
@@ -218,7 +218,7 @@ class MainActivity : Activity() {
 
         contentFrame = FrameLayout(this).apply {
             id = R.id.browser_content
-            setBackgroundColor(background)
+            setBackgroundColor(this@MainActivity.background)
         }
         root.addView(contentFrame, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
@@ -279,7 +279,7 @@ class MainActivity : Activity() {
 
     private fun configureWebView(tab: BrowserTab) {
         val webView = tab.webView
-        webView.setBackgroundColor(background)
+        webView.setBackgroundColor(this@MainActivity.background)
         webView.overScrollMode = View.OVER_SCROLL_NEVER
         webView.isSaveEnabled = true
         webView.settings.apply {
