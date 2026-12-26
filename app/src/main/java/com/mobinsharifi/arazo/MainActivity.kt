@@ -11,7 +11,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -2015,10 +2014,16 @@ class MainActivity : Activity() {
         updateCancellation.cancel()
         updateProgressDialog?.dismiss()
         updateProgressDialog = null
+        if (::chromeView.isInitialized) {
+            (chromeView.parent as? ViewGroup)?.removeView(chromeView)
+            runCatching { chromeView.stopLoading() }
+            runCatching { chromeView.removeJavascriptInterface("NativeBrowser") }
+            runCatching { chromeView.destroy() }
+        }
         tabs.forEach { tab ->
             (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
-            tab.webView.stopLoading()
-            tab.webView.destroy()
+            runCatching { tab.webView.stopLoading() }
+            runCatching { tab.webView.destroy() }
         }
         tabs.clear()
         ioExecutor.shutdownNow()
