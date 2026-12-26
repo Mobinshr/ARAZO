@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- تغییر مسیر پروژه از دستیار چت هوش مصنوعی به مرورگر وب اندروید ARAZO آغاز شد.
+- آماده‌سازی مستندات و تنظیمات مخزن عمومی برای بازطراحی مرورگر انجام می‌شود.
+- هنوز APK مرورگر منتشر نشده است؛ نسخهٔ 1.1.2 متعلق به نسل قبلی برنامه است.
+
 ## 1.1.2
 - Bound chat input/request sizes and validate message roles; bound private Release metadata reads.
 - Harden the Cloudflare Worker with bounded JSON input/output, schema validation, per-client rate limiting, and a timeout covering the complete upstream response.

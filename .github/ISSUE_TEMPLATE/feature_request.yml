@@ -1,5 +1,5 @@
 name: پیشنهاد قابلیت
-description: پیشنهاد بهبود برای ARAZO
+description: پیشنهاد بهبود برای مرورگر ARAZO
 title: "[FEATURE] "
 labels: ["enhancement"]
 body:
@@ -13,9 +13,14 @@ body:
     id: solution
     attributes:
       label: پیشنهاد
-      description: قابلیت پیشنهادی را توضیح بده.
+      description: قابلیت موردنظر و نحوهٔ کار آن را توضیح بده.
     validations:
       required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: اثر احتمالی بر حریم خصوصی یا امنیت
+      description: آیا این قابلیت داده‌ای ذخیره می‌کند یا مجوز تازه‌ای لازم دارد؟
   - type: textarea
     id: alternatives
     attributes:
