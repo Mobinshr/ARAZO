@@ -2,22 +2,39 @@ package com.mobinsharifi.arazo
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import android.webkit.CookieManager
+import android.webkit.DownloadListener
+import android.webkit.SslErrorHandler
+import android.webkit.URLUtil
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebStorage
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -33,429 +50,1007 @@ import java.io.File
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
-    private lateinit var settingsStore: SettingsStore
-    private lateinit var chatScreen: ChatScreen
 
-    private val chatHistory = mutableListOf<ChatMessage>()
-    private val networkExecutor = Executors.newSingleThreadExecutor()
-    private val updateExecutor = Executors.newSingleThreadExecutor()
-    private var isSending = false
+    private data class BrowserTab(
+        val id: Long,
+        val webView: WebView,
+        var title: String = "برگهٔ جدید",
+        var url: String = "",
+        var isHome: Boolean = true
+    )
+
+    private lateinit var storage: BrowserStorage
+    private lateinit var root: LinearLayout
+    private lateinit var contentFrame: FrameLayout
+    private lateinit var addressInput: EditText
+    private lateinit var progressBar: ProgressBar
+    private lateinit var tabCountView: TextView
+    private lateinit var bookmarkButton: TextView
+
+    private val tabs = mutableListOf<BrowserTab>()
+    private var currentTabId = -1L
+    private var nextTabId = 1L
     private var updateBusy = false
-    private val updateDownloadCancellation = UpdateDownloadCancellation()
-    private var pendingInstallAfterPermission = false
-    private var downloadedUpdateApk: File? = null
     private var updateProgressDialog: AlertDialog? = null
     private var updateProgressBar: ProgressBar? = null
     private var updateProgressLabel: TextView? = null
-    private val updateCheckHandler = Handler(Looper.getMainLooper())
+    private var downloadedUpdateApk: File? = null
+    private var pendingInstallAfterPermission = false
+    private val updateCancellation = UpdateDownloadCancellation()
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val updateCheckRunnable = object : Runnable {
         override fun run() {
             maybeCheckForUpdates()
-            updateCheckHandler.postDelayed(this, UPDATE_CHECK_INTERVAL_MS)
+            mainHandler.postDelayed(this, UPDATE_CHECK_INTERVAL_MS)
         }
     }
 
+    private val background = Color.rgb(10, 13, 23)
+    private val panel = Color.rgb(20, 26, 43)
+    private val panelRaised = Color.rgb(27, 35, 56)
+    private val border = Color.rgb(43, 53, 77)
+    private val accent = Color.rgb(125, 104, 255)
+    private val accentBright = Color.rgb(150, 135, 255)
+    private val textColor = Color.rgb(245, 246, 255)
+    private val softText = Color.rgb(187, 195, 220)
+    private val mutedText = Color.rgb(126, 140, 171)
+    private val successGreen = Color.rgb(52, 211, 153)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        settingsStore = SettingsStore(this)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
+        storage = BrowserStorage(this)
+        window.statusBarColor = background
+        window.navigationBarColor = background
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        chatScreen = ChatScreen(
-            activity = this,
-            onNewConversation = { startNewConversation() },
-            onOpenSettings = { showSettingsDialog() },
-            onCheckUpdates = { checkForUpdates(showFeedback = true) },
-            onSendMessage = { sendMessage() }
-        )
-        val screen = chatScreen.createScreen()
-        setContentView(screen)
-        applyWindowInsets(screen)
-        chatScreen.renderWelcome()
-        refreshFooter()
+        buildInterface()
+        createTab(showHome = true)
         cleanupStaleUpdateFiles()
         window.decorView.post {
             maybeCheckForUpdates()
-            updateCheckHandler.postDelayed(updateCheckRunnable, UPDATE_CHECK_INTERVAL_MS)
+            mainHandler.postDelayed(updateCheckRunnable, UPDATE_CHECK_INTERVAL_MS)
         }
     }
 
-    private fun applyWindowInsets(root: View) {
+    private fun buildInterface() {
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setBackgroundColor(background)
+            clipToPadding = false
+        }
         val baseLeft = root.paddingLeft
         val baseTop = root.paddingTop
         val baseRight = root.paddingRight
         val baseBottom = root.paddingBottom
-
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val displayCutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-
             view.setPadding(
-                baseLeft + maxOf(systemBars.left, displayCutout.left),
-                baseTop + maxOf(systemBars.top, displayCutout.top),
-                baseRight + maxOf(systemBars.right, displayCutout.right),
-                baseBottom + maxOf(systemBars.bottom, displayCutout.bottom, ime.bottom)
+                baseLeft + maxOf(bars.left, cutout.left),
+                baseTop + maxOf(bars.top, cutout.top),
+                baseRight + maxOf(bars.right, cutout.right),
+                baseBottom + maxOf(bars.bottom, cutout.bottom, ime.bottom)
             )
             insets
         }
+
+        val brandRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(dp(16), dp(8), dp(14), dp(6))
+        }
+        brandRow.addView(TextView(this).apply {
+            text = "A"
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(accentBright, accent, Color.rgb(76, 61, 190))
+            ).apply { cornerRadius = dp(13).toFloat() }
+        }, LinearLayout.LayoutParams(dp(36), dp(36)))
+        brandRow.addView(TextView(this).apply {
+            text = "ARAZO"
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.08f
+            setTextColor(textColor)
+            setPadding(dp(10), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        brandRow.addView(actionText("↻", "بررسی به‌روزرسانی") {
+            checkForUpdates(showFeedback = true)
+        }, LinearLayout.LayoutParams(dp(42), dp(40)))
+        brandRow.addView(actionText("⋮", "منوی مرورگر") {
+            showBrowserMenu()
+        }, LinearLayout.LayoutParams(dp(42), dp(40)))
+        root.addView(brandRow, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+        ))
+
+        val addressRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(dp(12), dp(4), dp(12), dp(10))
+        }
+        addressInput = EditText(this).apply {
+            id = R.id.browser_address
+            hint = "جست‌وجو یا نشانی وب را وارد کن"
+            textSize = 14f
+            setTextColor(textColor)
+            setHintTextColor(mutedText)
+            singleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            imeOptions = EditorInfo.IME_ACTION_GO
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
+            gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
+            setPadding(dp(15), 0, dp(12), 0)
+            background = rounded(panel, 16, border)
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_GO ||
+                    actionId == EditorInfo.IME_ACTION_DONE
+                ) {
+                    submitAddress()
+                    true
+                } else false
+            }
+        }
+        addressRow.addView(addressInput, LinearLayout.LayoutParams(0, dp(48), 1f))
+        val goButton = actionText("↗", "رفتن به نشانی") { submitAddress() }
+        goButton.background = rounded(accent, 14)
+        goButton.setTextColor(Color.WHITE)
+        addressRow.addView(goButton, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+            leftMargin = dp(8)
+        })
+        root.addView(addressRow)
+
+        contentFrame = FrameLayout(this).apply {
+            id = R.id.browser_content
+            setBackgroundColor(background)
+        }
+        root.addView(contentFrame, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+
+        val bottomBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setBackgroundColor(panel)
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
+        bottomBar.addView(actionText("‹", "بازگشت") { goBack() }, equalBottomLayout())
+        bottomBar.addView(actionText("›", "جلو") { goForward() }, equalBottomLayout())
+        bottomBar.addView(actionText("⌂", "خانه") { showHome() }, equalBottomLayout())
+        bookmarkButton = actionText("☆", "افزودن نشانک") { toggleBookmark() }
+        bottomBar.addView(bookmarkButton, equalBottomLayout())
+        tabCountView = actionText("1", "مدیریت برگه‌ها") { showTabsDialog() }
+        tabCountView.id = R.id.browser_tabs
+        bottomBar.addView(tabCountView, equalBottomLayout())
+        root.addView(bottomBar, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(54)
+        ))
+
+        setContentView(root)
         ViewCompat.requestApplyInsets(root)
     }
 
-    private fun sendMessage() {
-        if (isSending) return
-        val userText = chatScreen.messageInput.text?.toString()?.trim().orEmpty()
-        if (userText.isBlank()) return
-        if (userText.toByteArray(Charsets.UTF_8).size > ChatRequestBuilder.MAX_MESSAGE_BYTES) {
-            Toast.makeText(this, "اندازهٔ هر پیام نباید بیشتر از ۲۵۶ کیلوبایت باشد.", Toast.LENGTH_LONG).show()
-            return
+    private fun equalBottomLayout(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(0, dp(46), 1f)
+
+    private fun actionText(label: String, description: String, action: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = label
+            contentDescription = description
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(softText)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+            background = rounded(Color.TRANSPARENT, 12)
         }
+    }
 
-        val settings = settingsStore.load()
-        if (settings.apiKey.isBlank()) {
-            showSettingsDialog()
-            Toast.makeText(this, "اول تنظیمات اتصال را کامل کن.", Toast.LENGTH_SHORT).show()
-            return
+    private fun createTab(showHome: Boolean, initialUrl: String? = null) {
+        val tab = BrowserTab(nextTabId++, WebView(this))
+        configureWebView(tab)
+        tabs.add(tab)
+        currentTabId = tab.id
+        if (!showHome && !initialUrl.isNullOrBlank()) {
+            tab.isHome = false
+            tab.url = initialUrl
+            tab.webView.loadUrl(initialUrl)
         }
+        renderCurrentTab()
+    }
 
-        if (chatHistory.isEmpty()) chatScreen.clearMessages()
-        val userMessage = ChatMessage("user", userText)
-        chatHistory.add(userMessage)
-        chatScreen.addMessage(userMessage)
-        chatScreen.messageInput.setText("")
+    private fun configureWebView(tab: BrowserTab) {
+        val webView = tab.webView
+        webView.setBackgroundColor(background)
+        webView.overScrollMode = View.OVER_SCROLL_NEVER
+        webView.isSaveEnabled = true
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            loadsImagesAutomatically = true
+            loadWithOverviewMode = true
+            useWideViewPort = true
+            builtInZoomControls = true
+            displayZoomControls = false
+            setSupportZoom(true)
+            setSupportMultipleWindows(false)
+            javaScriptCanOpenWindowsAutomatically = false
+            allowFileAccess = false
+            allowContentAccess = false
+            cacheMode = WebSettings.LOAD_DEFAULT
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
+        }
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
 
-        isSending = true
-        chatScreen.setSending(true)
-        val waiting = chatScreen.addThinkingIndicator()
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                handleNavigation(request.url)
 
-        val requestMessages = chatHistory.takeLast(MAX_CONTEXT_MESSAGES).toList()
-        networkExecutor.execute {
-            try {
-                val answer = ApiClient(settings).send(requestMessages)
-                runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
-                    chatScreen.removeView(waiting)
-                    val assistantMessage = ChatMessage("assistant", answer)
-                    chatHistory.add(assistantMessage)
-                    chatScreen.addMessage(assistantMessage)
-                    finishSending()
-                }
-            } catch (error: Exception) {
-                runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
-                    chatScreen.removeView(waiting)
-                    val errorText = error.localizedMessage
-                        ?.takeIf { it.isNotBlank() }
-                        ?: "اتصال برقرار نشد. اینترنت و تنظیمات API را بررسی کن."
-                    chatScreen.addMessage(ChatMessage("assistant", "مشکلی پیش اومد:\n" + errorText))
-                    finishSending()
+            @Suppress("DEPRECATION")
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
+                handleNavigation(Uri.parse(url))
+
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                tab.isHome = false
+                tab.url = url
+                if (currentTabId == tab.id) {
+                    addressInput.setText(url)
+                    progressBar.visibility = View.VISIBLE
+                    progressBar.progress = 8
+                    updateNavigationControls()
                 }
             }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                tab.url = url
+                tab.title = view.title?.takeIf { it.isNotBlank() } ?: url
+                storage.addHistory(tab.title, url)
+                if (currentTabId == tab.id) {
+                    addressInput.setText(url)
+                    addressInput.setSelection(addressInput.text.length)
+                    progressBar.visibility = View.GONE
+                    updateNavigationControls()
+                    updateBookmarkState()
+                }
+            }
+
+            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+                handler.cancel()
+                if (currentTabId == tab.id) {
+                    toast("گواهی اتصال امن تأیید نشد؛ صفحه مسدود شد.")
+                }
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError
+            ) {
+                if (request.isForMainFrame && currentTabId == tab.id) {
+                    progressBar.visibility = View.GONE
+                    toast("بارگذاری صفحه ناموفق بود. اینترنت را بررسی کن.")
+                }
+            }
+
+            override fun onSafeBrowsingHit(
+                view: WebView,
+                request: WebResourceRequest,
+                threatType: Int,
+                callback: android.webkit.SafeBrowsingResponse
+            ) {
+                callback.backToSafety(true)
+                if (currentTabId == tab.id) toast("این صفحه ممکن است ناامن باشد و مسدود شد.")
+            }
         }
+
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView, newProgress: Int) {
+                if (currentTabId == tab.id) {
+                    progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                    progressBar.progress = newProgress
+                }
+            }
+
+            override fun onReceivedTitle(view: WebView, title: String?) {
+                if (!title.isNullOrBlank()) {
+                    tab.title = title.take(120)
+                    if (currentTabId == tab.id) updateNavigationControls()
+                }
+            }
+
+            override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
+                request.deny()
+                if (currentTabId == tab.id) toast("مجوزهای وب در این نسخه به‌صورت پیش‌فرض مسدود هستند.")
+            }
+
+            override fun onShowFileChooser(
+                webView: WebView,
+                callback: ValueCallback<Array<Uri>>,
+                params: FileChooserParams
+            ): Boolean {
+                callback.onReceiveValue(null)
+                if (currentTabId == tab.id) toast("انتخاب فایل از داخل صفحات وب هنوز فعال نیست.")
+                return true
+            }
+        }
+
+        webView.setDownloadListener(DownloadListener { url, userAgent, disposition, mimeType, _ ->
+            confirmDownload(url, userAgent, disposition, mimeType)
+        })
     }
 
-    private fun finishSending() {
-        isSending = false
-        chatScreen.setSending(false)
-        refreshFooter()
+    private fun handleNavigation(uri: Uri): Boolean {
+        val scheme = uri.scheme?.lowercase() ?: return true
+        if (scheme == "http" || scheme == "https") return false
+        if (scheme == "mailto" || scheme == "tel") {
+            AlertDialog.Builder(this)
+                .setTitle("بازکردن برنامهٔ دیگر")
+                .setMessage("این پیوند می‌خواهد برنامهٔ دیگری را باز کند. ادامه می‌دهی؟")
+                .setPositiveButton("ادامه") { _, _ ->
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                        .onFailure { toast("برنامه‌ای برای بازکردن این پیوند پیدا نشد.") }
+                }
+                .setNegativeButton("لغو", null)
+                .show()
+        }
+        return true
     }
 
-    private fun startNewConversation() {
-        if (isSending) {
-            Toast.makeText(this, "صبر کن پاسخ فعلی کامل بشه.", Toast.LENGTH_SHORT).show()
+    private fun submitAddress() {
+        val input = addressInput.text?.toString().orEmpty()
+        val resolved = try {
+            BrowserUrlResolver.resolve(input, storage.searchEngine())
+        } catch (error: Exception) {
+            addressInput.error = error.localizedMessage ?: "نشانی معتبر نیست."
             return
         }
-        chatHistory.clear()
-        chatScreen.renderWelcome()
-        refreshFooter()
+        hideKeyboard()
+        loadUrl(resolved)
+    }
+
+    private fun renderCurrentTab() {
+        val tab = currentTab() ?: return
+        contentFrame.removeAllViews()
+        if (tab.isHome) {
+            addressInput.setText("")
+            contentFrame.addView(buildHomeView(), FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+        } else {
+            (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
+            contentFrame.addView(tab.webView, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            ))
+            addressInput.setText(tab.url)
+        }
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            progressTintList = ColorStateList.valueOf(accentBright)
+            progressBackgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+            max = 100
+            progress = 0
+            visibility = if (!tab.isHome && tab.webView.progress < 100) View.VISIBLE else View.GONE
+        }
+        contentFrame.addView(progressBar, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP
+        ))
+        tabCountView.text = tabs.size.toString()
+        updateNavigationControls()
+        updateBookmarkState()
+    }
+
+    private fun buildHomeView(): View {
+        val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(20), dp(28), dp(20), dp(28))
+        }
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(27), dp(20), dp(27))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(54, 46, 133), Color.rgb(35, 43, 91), Color.rgb(24, 31, 54))
+            ).apply { cornerRadius = dp(24).toFloat() }
+        }
+        hero.addView(TextView(this).apply {
+            text = "ARAZO"
+            textSize = 30f
+            letterSpacing = 0.12f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+        })
+        hero.addView(TextView(this).apply {
+            text = "دنیای وب، در دسترس تو"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(222, 222, 255))
+            setPadding(0, dp(7), 0, 0)
+        })
+        page.addView(hero)
+
+        page.addView(sectionTitle("دسترسی سریع"))
+        val quickSites = listOf(
+            Triple("G", "Google", "https://www.google.com"),
+            Triple("Y", "YouTube", "https://m.youtube.com"),
+            Triple("W", "Wikipedia", "https://fa.wikipedia.org"),
+            Triple("A", "Aparat", "https://www.aparat.com")
+        )
+        quickSites.chunked(2).forEach { rowItems ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutDirection = View.LAYOUT_DIRECTION_LTR
+            }
+            rowItems.forEach { site ->
+                row.addView(siteCard(site.first, site.second) { loadUrl(site.third) },
+                    LinearLayout.LayoutParams(0, dp(82), 1f).apply {
+                        rightMargin = dp(5)
+                        leftMargin = dp(5)
+                        bottomMargin = dp(10)
+                    })
+            }
+            if (rowItems.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            page.addView(row)
+        }
+
+        val quickActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        quickActions.addView(pill("☆  نشانک‌ها") {
+            showEntries(storage.bookmarks(), "نشانک‌ها", true)
+        }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { leftMargin = dp(5) })
+        quickActions.addView(pill("◷  تاریخچه") {
+            showEntries(storage.history(), "تاریخچه", false)
+        }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { rightMargin = dp(5) })
+        page.addView(quickActions, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+        ))
+
+        val bookmarks = storage.bookmarks().take(5)
+        if (bookmarks.isNotEmpty()) {
+            page.addView(sectionTitle("نشانک‌های اخیر"))
+            bookmarks.forEach { entry ->
+                page.addView(entryRow(entry) { loadUrl(entry.url) })
+            }
+        }
+        page.addView(TextView(this).apply {
+            text = "مرور امن‌تر و ساده‌تر با ARAZO"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(mutedText)
+            setPadding(0, dp(28), 0, dp(4))
+        })
+        scroll.addView(page)
+        return scroll
+    }
+
+    private fun sectionTitle(value: String): TextView = TextView(this).apply {
+        text = value
+        textSize = 14f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(softText)
+        setPadding(dp(2), dp(25), dp(2), dp(12))
+    }
+
+    private fun siteCard(symbol: String, name: String, action: () -> Unit): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = rounded(panel, 17, border)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        card.addView(TextView(this).apply {
+            text = symbol
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(accent, 12)
+        }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        card.addView(TextView(this).apply {
+            text = name
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(textColor)
+            setPadding(dp(10), 0, 0, 0)
+        })
+        return card
+    }
+
+    private fun pill(label: String, action: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(softText)
+            background = rounded(panelRaised, 14, border)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+
+    private fun entryRow(entry: BrowserEntry, action: () -> Unit): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(panel, 12)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+        }
+        row.addView(TextView(this).apply {
+            text = entry.title
+            textSize = 13f
+            setTextColor(textColor)
+            maxLines = 1
+        })
+        row.addView(TextView(this).apply {
+            text = entry.url
+            textSize = 10f
+            setTextColor(mutedText)
+            maxLines = 1
+            setPadding(0, dp(4), 0, 0)
+        })
+        row.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(7) }
+        return row
+    }
+
+    private fun loadUrl(url: String) {
+        val tab = currentTab()
+        if (tab == null) {
+            createTab(showHome = false, initialUrl = url)
+            return
+        }
+        tab.isHome = false
+        tab.url = url
+        tab.webView.loadUrl(url)
+        renderCurrentTab()
+    }
+
+    private fun showHome() {
+        val tab = currentTab() ?: return
+        tab.isHome = true
+        renderCurrentTab()
+    }
+
+    private fun goBack() {
+        val tab = currentTab() ?: return
+        if (!tab.isHome && tab.webView.canGoBack()) tab.webView.goBack()
+        else if (!tab.isHome) showHome()
+    }
+
+    private fun goForward() {
+        currentTab()?.webView?.let { if (it.canGoForward()) it.goForward() }
+    }
+
+    private fun updateNavigationControls() {
+        val tab = currentTab() ?: return
+        tabCountView.text = tabs.size.toString()
+        if (tab.isHome) progressBar.visibility = View.GONE
+        updateBookmarkState()
+    }
+
+    private fun updateBookmarkState() {
+        val tab = currentTab() ?: return
+        bookmarkButton.text = if (!tab.isHome && storage.isBookmarked(tab.url)) "★" else "☆"
+    }
+
+    private fun toggleBookmark() {
+        val tab = currentTab() ?: return
+        if (tab.isHome || tab.url.isBlank()) {
+            toast("ابتدا یک صفحهٔ وب را باز کن.")
+            return
+        }
+        if (storage.isBookmarked(tab.url)) {
+            storage.removeBookmark(tab.url)
+            toast("نشانک حذف شد.")
+        } else {
+            storage.addBookmark(tab.title, tab.url)
+            toast("به نشانک‌ها اضافه شد.")
+        }
+        updateBookmarkState()
+    }
+
+    private fun showTabsDialog() {
+        val list = android.widget.ListView(this).apply {
+            divider = android.graphics.drawable.ColorDrawable(border)
+            dividerHeight = dp(1)
+            adapter = android.widget.ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_list_item_1,
+                tabs.mapIndexed { index, tab ->
+                    (index + 1).toString() + ". " + tab.title + "\n" +
+                        if (tab.isHome) "صفحهٔ خانه" else tab.url
+                }
+            )
+            setOnItemClickListener { _, _, position, _ ->
+                switchToTab(tabs[position].id)
+                tabDialog?.dismiss()
+            }
+            setOnItemLongClickListener { _, _, position, _ ->
+                closeTab(tabs[position].id)
+                tabDialog?.dismiss()
+                showTabsDialog()
+                true
+            }
+        }
+        tabDialog = AlertDialog.Builder(this)
+            .setTitle("برگه‌های باز · " + tabs.size)
+            .setView(list)
+            .setPositiveButton("تب جدید") { _, _ -> createTab(showHome = true) }
+            .setNegativeButton("بستن", null)
+            .create()
+        tabDialog?.show()
+    }
+
+    private var tabDialog: AlertDialog? = null
+
+    private fun switchToTab(id: Long) {
+        if (tabs.none { it.id == id }) return
+        currentTabId = id
+        renderCurrentTab()
+    }
+
+    private fun closeTab(id: Long) {
+        val index = tabs.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val removed = tabs.removeAt(index)
+        (removed.webView.parent as? ViewGroup)?.removeView(removed.webView)
+        removed.webView.stopLoading()
+        removed.webView.destroy()
+        if (tabs.isEmpty()) {
+            createTab(showHome = true)
+            return
+        }
+        if (currentTabId == id) currentTabId = tabs[minOf(index, tabs.lastIndex)].id
+        renderCurrentTab()
+    }
+
+    private fun currentTab(): BrowserTab? = tabs.firstOrNull { it.id == currentTabId }
+
+    private fun showEntries(entries: List<BrowserEntry>, title: String, isBookmark: Boolean) {
+        if (entries.isEmpty()) {
+            toast(if (isBookmark) "هنوز نشانکی ذخیره نشده است." else "تاریخچه خالی است.")
+            return
+        }
+        val list = android.widget.ListView(this).apply {
+            divider = android.graphics.drawable.ColorDrawable(border)
+            dividerHeight = dp(1)
+            adapter = android.widget.ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_list_item_1,
+                entries.map { it.title + "\n" + it.url }
+            )
+            setOnItemClickListener { _, _, position, _ ->
+                loadUrl(entries[position].url)
+                entryDialog?.dismiss()
+            }
+            setOnItemLongClickListener { _, _, position, _ ->
+                if (isBookmark) storage.removeBookmark(entries[position].url)
+                entryDialog?.dismiss()
+                showEntries(
+                    if (isBookmark) storage.bookmarks() else storage.history(),
+                    title,
+                    isBookmark
+                )
+                true
+            }
+        }
+        val builder = AlertDialog.Builder(this).setTitle(title).setView(list)
+            .setNegativeButton("بستن", null)
+        if (!isBookmark) builder.setNeutralButton("پاک‌کردن تاریخچه") { _, _ ->
+            storage.clearHistory()
+            toast("تاریخچه پاک شد.")
+        }
+        entryDialog = builder.create()
+        entryDialog?.show()
+    }
+
+    private var entryDialog: AlertDialog? = null
+
+    private fun showBrowserMenu() {
+        val options = arrayOf(
+            "تب جدید",
+            "نشانک‌ها",
+            "تاریخچه",
+            "نمایش دسکتاپ",
+            "بارگذاری مجدد",
+            "تنظیمات",
+            "بررسی به‌روزرسانی",
+            "دربارهٔ ARAZO"
+        )
+        AlertDialog.Builder(this).setItems(options) { _, which ->
+            when (which) {
+                0 -> createTab(showHome = true)
+                1 -> showEntries(storage.bookmarks(), "نشانک‌ها", true)
+                2 -> showEntries(storage.history(), "تاریخچه", false)
+                3 -> toggleDesktopMode()
+                4 -> currentTab()?.let { if (!it.isHome) it.webView.reload() else showHome() }
+                5 -> showSettingsDialog()
+                6 -> checkForUpdates(showFeedback = true)
+                7 -> showAboutDialog()
+            }
+        }.show()
+    }
+
+    private fun toggleDesktopMode() {
+        val tab = currentTab() ?: return
+        if (tab.isHome) {
+            toast("ابتدا یک صفحهٔ وب را باز کن.")
+            return
+        }
+        val defaultAgent = WebSettings.getDefaultUserAgent(this)
+        val isDesktop = tab.webView.settings.userAgentString.contains("X11; Linux x86_64")
+        tab.webView.settings.userAgentString = if (isDesktop) {
+            defaultAgent
+        } else {
+            defaultAgent.replace("Android", "X11; Linux x86_64")
+                .replace("Mobile", "")
+        }
+        tab.webView.settings.useWideViewPort = true
+        tab.webView.settings.loadWithOverviewMode = !isDesktop
+        tab.webView.reload()
+        toast(if (isDesktop) "نمایش موبایل فعال شد." else "نمایش دسکتاپ درخواست شد.")
     }
 
     private fun showSettingsDialog() {
-        val current = settingsStore.load()
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(20), dp(8), dp(20), dp(8))
-        }
-
-        form.addView(fieldLabel("آدرس API"))
-        val endpointInput = createField(current.endpoint, "https://...", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        form.addView(endpointInput, fieldLayout())
-
-        form.addView(fieldLabel("نام مدل"))
-        val modelInput = createField(current.model, "model-name", InputType.TYPE_CLASS_TEXT)
-        form.addView(modelInput, fieldLayout())
-
-        form.addView(fieldLabel("API Key یا رمز دسترسی Worker"))
-        val keyInput = createField(current.apiKey, "کلید اتصال", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        form.addView(keyInput, fieldLayout())
-
-        form.addView(fieldLabel("توکن فقط‌خواندنی GitHub برای به‌روزرسانی داخلی"))
-        val githubTokenInput = createField(
-            current.githubReadToken,
-            "github_pat_...",
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val options = arrayOf(
+            "موتور جست‌وجو: " + storage.searchEngine().displayName,
+            "پاک‌کردن داده‌های مرور",
+            "بررسی به‌روزرسانی",
+            "دربارهٔ ARAZO"
         )
-        form.addView(githubTokenInput, fieldLayout())
-
-        val githubTokenHelp = TextView(this).apply {
-            text = "برای ساخت توکن محدود ARAZO راهنما را باز کن · فقط Contents: Read-only"
-            textSize = 11f
-            setTextColor(COLOR_ACCENT)
-            setPadding(0, dp(7), 0, dp(2))
-            textDirection = View.TEXT_DIRECTION_RTL
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { showGitHubTokenHelp() }
-        }
-        form.addView(githubTokenHelp)
-
-        val clearGithubToken = TextView(this).apply {
-            text = "حذف توکن به‌روزرسانی ذخیره‌شده"
-            textSize = 11f
-            setTextColor(COLOR_MUTED)
-            setPadding(0, dp(5), 0, 0)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                settingsStore.clearGithubReadToken()
-                githubTokenInput.setText("")
-                Toast.makeText(this@MainActivity, "توکن GitHub حذف شد.", Toast.LENGTH_SHORT).show()
-            }
-        }
-        form.addView(clearGithubToken)
-
-        form.addView(TextView(this).apply {
-            text = "کلید API و توکن GitHub به کمک Android Keystore روی همین دستگاه رمزنگاری می‌شوند و داخل APK یا مخزن قرار نمی‌گیرند."
-            textSize = 11f
-            setTextColor(COLOR_MUTED)
-            setPadding(0, dp(8), 0, 0)
-            textDirection = View.TEXT_DIRECTION_RTL
-        })
-
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("تنظیمات اتصال")
-            .setView(form)
-            .setPositiveButton("ذخیره", null)
-            .setNeutralButton("حذف کلید", null)
-            .setNegativeButton("بستن", null)
-            .create()
-
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val endpoint = endpointInput.text.toString().trim()
-                val model = modelInput.text.toString().trim()
-                val apiKey = keyInput.text.toString().trim()
-                val githubReadToken = githubTokenInput.text.toString().trim()
-
-                if (!endpoint.startsWith("https://", ignoreCase = true)) {
-                    endpointInput.error = "آدرس باید HTTPS باشد."
-                    return@setOnClickListener
+        AlertDialog.Builder(this).setTitle("تنظیمات ARAZO")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> chooseSearchEngine()
+                    1 -> confirmClearBrowsingData()
+                    2 -> checkForUpdates(showFeedback = true, force = true)
+                    3 -> showAboutDialog()
                 }
-                if (model.isBlank()) {
-                    modelInput.error = "نام مدل را وارد کن."
-                    return@setOnClickListener
-                }
-                if (apiKey.isBlank() && githubReadToken.isBlank()) {
-                    keyInput.error = "برای ذخیره، حداقل API Key یا توکن GitHub را وارد کن."
-                    return@setOnClickListener
-                }
+            }.setNegativeButton("بستن", null).show()
+    }
 
-                settingsStore.save(endpoint, model, apiKey, githubReadToken)
+    private fun chooseSearchEngine() {
+        val engines = BrowserSearchEngine.values()
+        val names = engines.map { it.displayName }.toTypedArray()
+        val selected = engines.indexOf(storage.searchEngine()).coerceAtLeast(0)
+        AlertDialog.Builder(this).setTitle("موتور جست‌وجو")
+            .setSingleChoiceItems(names, selected) { dialog, which ->
+                storage.setSearchEngine(engines[which])
                 dialog.dismiss()
-                refreshFooter()
-                Toast.makeText(this, "تنظیمات ذخیره شد.", Toast.LENGTH_SHORT).show()
-            }
-
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                settingsStore.clearApiKey()
-                keyInput.setText("")
-                Toast.makeText(this, "کلید اتصال حذف شد.", Toast.LENGTH_SHORT).show()
-                refreshFooter()
-            }
-        }
-        dialog.show()
+                toast("موتور جست‌وجو تغییر کرد.")
+            }.setNegativeButton("بستن", null).show()
     }
 
-
-    private fun showGitHubTokenHelp() {
+    private fun confirmClearBrowsingData() {
         AlertDialog.Builder(this)
-            .setTitle("فعال‌سازی به‌روزرسانی داخلی")
-            .setMessage(
-                "مخزن ARAZO خصوصی است؛ برای دریافت نسخه‌های جدید، یک توکن Fine-grained فقط‌خواندنی بساز.\n\n" +
-                    "۱. در GitHub گزینهٔ Generate new token (fine-grained) را بزن.\n" +
-                    "۲. Repository access را روی Only select repositories و فقط Mobinshr/ARAZO بگذار.\n" +
-                    "۳. در Repository permissions، گزینهٔ Contents را روی Read-only قرار بده.\n" +
-                    "۴. توکن ساخته‌شده را در همین تنظیمات وارد و ذخیره کن.\n\n" +
-                    "توکن فقط روی این دستگاه و با Android Keystore رمزنگاری می‌شود. آن را در چت یا مخزن قرار نده."
-            )
-            .setPositiveButton("ساخت توکن در GitHub") { _, _ ->
-                startActivity(
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("https://github.com/settings/personal-access-tokens/new")
-                    )
-                )
-            }
-            .setNegativeButton("بستن", null)
-            .show()
+            .setTitle("پاک‌کردن داده‌های مرور")
+            .setMessage("تاریخچه، کوکی‌ها، حافظهٔ موقت صفحات و داده‌های سایت‌ها پاک می‌شوند. نشانک‌ها حفظ خواهند شد.")
+            .setPositiveButton("پاک‌کردن") { _, _ -> clearBrowsingData() }
+            .setNegativeButton("لغو", null).show()
     }
 
-    private fun checkForUpdates(showFeedback: Boolean, automatic: Boolean = false) {
-        if (updateBusy) return
-        val token = settingsStore.load().githubReadToken
-        if (token.isBlank()) {
-            if (showFeedback) showGitHubTokenHelp()
+    private fun clearBrowsingData() {
+        storage.clearHistory()
+        tabs.forEach {
+            it.webView.clearHistory()
+            it.webView.clearCache(true)
+            it.webView.clearFormData()
+        }
+        CookieManager.getInstance().removeAllCookies {
+            CookieManager.getInstance().flush()
+        }
+        WebStorage.getInstance().deleteAllData()
+        toast("داده‌های مرور پاک شدند.")
+        if (currentTab()?.isHome == true) renderCurrentTab()
+    }
+
+    private fun showAboutDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("دربارهٔ ARAZO")
+            .setMessage(
+                "ARAZO یک مرورگر وب سبک و فارسی برای اندروید است.\n\nنسخهٔ " +
+                    BuildConfig.VERSION_NAME +
+                    "\nحداقل Android 10\nموتور نمایش: Android System WebView"
+            )
+            .setPositiveButton("باشه", null).show()
+    }
+
+    private fun confirmDownload(
+        rawUrl: String?,
+        userAgent: String?,
+        contentDisposition: String?,
+        mimeType: String?
+    ) {
+        val url = rawUrl?.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }
+        if (url == null) {
+            toast("نشانی دانلود معتبر نیست.")
             return
         }
-
-        updateBusy = true
-        updateExecutor.execute {
-            try {
-                val update = UpdateManager.checkForUpdate(applicationContext, token)
-                runOnUiThread {
-                    updateBusy = false
-                    if (isFinishing || isDestroyed) return@runOnUiThread
-
-                    getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit()
-                        .putLong(LAST_UPDATE_CHECK, System.currentTimeMillis())
-                        .apply()
-
-                    if (update == null) {
-                        if (showFeedback) {
-                            Toast.makeText(
-                                this,
-                                "ARAZO به‌روز است؛ نسخهٔ جدیدتری برای این نصب پیدا نشد.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                        return@runOnUiThread
+        val filename = URLUtil.guessFileName(url, contentDisposition, mimeType)
+            .replace(Regex("""[\\/:*?"<>|]"""), "_")
+            .take(120).ifBlank { "download" }
+        AlertDialog.Builder(this)
+            .setTitle("دریافت فایل")
+            .setMessage("فایل «" + filename + "» در پوشهٔ Downloads ذخیره شود؟")
+            .setPositiveButton("دانلود") { _, _ ->
+                try {
+                    val request = DownloadManager.Request(Uri.parse(url)).apply {
+                        setTitle(filename)
+                        setDescription("در حال دریافت با ARAZO")
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        setAllowedOverMetered(true)
+                        setAllowedOverRoaming(false)
+                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
+                        if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
+                        if (!userAgent.isNullOrBlank()) addRequestHeader("User-Agent", userAgent)
+                        CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
                     }
-
-                    val deferredVersion = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE)
-                        .getString(DEFERRED_UPDATE_VERSION, null)
-                    if (automatic && deferredVersion == update.version) {
-                        return@runOnUiThread
-                    }
-                    showUpdateAvailableDialog(update)
+                    val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                    manager.enqueue(request)
+                    toast("دانلود آغاز شد.")
+                } catch (_: Exception) {
+                    toast("شروع دانلود ممکن نشد.")
                 }
-            } catch (error: Exception) {
-                runOnUiThread {
-                    updateBusy = false
-                    if (isFinishing || isDestroyed || !showFeedback) return@runOnUiThread
-                    Toast.makeText(
-                        this,
-                        error.localizedMessage ?: "بررسی به‌روزرسانی ناموفق بود.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }
+            }.setNegativeButton("لغو", null).show()
     }
 
-    private fun showUpdateAvailableDialog(update: AppUpdate) {
+    private fun showAboutUpdateDialog(update: AppUpdate) {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(20), dp(8), dp(20), dp(4))
+            setPadding(dp(20), dp(8), dp(20), dp(6))
         }
-
         content.addView(TextView(this).apply {
-            text = "نسخهٔ نصب‌شده: " + installedVersionName()
+            text = "نسخهٔ نصب‌شده: " + BuildConfig.VERSION_NAME
             textSize = 12f
-            setTextColor(COLOR_MUTED)
+            setTextColor(mutedText)
         })
         content.addView(TextView(this).apply {
             text = "نسخهٔ جدید: " + update.version
-            textSize = 15f
+            textSize = 17f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(COLOR_ACCENT)
-            setPadding(0, dp(5), 0, dp(12))
+            setTextColor(accentBright)
+            setPadding(0, dp(6), 0, dp(12))
         })
         content.addView(TextView(this).apply {
             text = "تغییرات این نسخه"
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(COLOR_SOFT)
-            setPadding(0, 0, 0, dp(7))
+            setTextColor(softText)
+            setPadding(0, 0, 0, dp(6))
         })
-
-        val notes = TextView(this).apply {
-            text = update.notes
-            textSize = 13f
-            setTextColor(COLOR_TEXT)
-            textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-            gravity = Gravity.RIGHT
-            setLineSpacing(dp(3).toFloat(), 1f)
+        val notes = ScrollView(this).apply {
+            addView(TextView(this@MainActivity).apply {
+                text = update.notes
+                textSize = 13f
+                setTextColor(textColor)
+                textDirection = View.TEXT_DIRECTION_FIRST_STRONG
+                gravity = Gravity.RIGHT
+                setLineSpacing(dp(3).toFloat(), 1f)
+            })
         }
-        val notesScroll = ScrollView(this).apply {
-            isFillViewport = false
-            addView(notes)
-        }
-        content.addView(notesScroll, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(190)
+        content.addView(notes, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(190)
         ))
-
-        val dialog = AlertDialog.Builder(this)
+        val alert = AlertDialog.Builder(this)
             .setTitle("به‌روزرسانی ARAZO")
             .setView(content)
             .setPositiveButton("دانلود و نصب", null)
             .setNegativeButton("بعداً", null)
             .create()
-
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                dialog.dismiss()
+        alert.setOnShowListener {
+            alert.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                alert.dismiss()
                 downloadAndInstallUpdate(update)
             }
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+            alert.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
                 getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit()
-                    .putString(DEFERRED_UPDATE_VERSION, update.version)
-                    .apply()
-                dialog.dismiss()
+                    .putString(DEFERRED_UPDATE_VERSION, update.version).apply()
+                alert.dismiss()
             }
         }
-        dialog.show()
+        alert.show()
+    }
+
+    private fun checkForUpdates(
+        showFeedback: Boolean,
+        automatic: Boolean = false,
+        force: Boolean = false
+    ) {
+        if (updateBusy) return
+        if (automatic && !force) {
+            val lastCheck = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE)
+                .getLong(LAST_UPDATE_CHECK, 0L)
+            if (System.currentTimeMillis() - lastCheck < UPDATE_CHECK_INTERVAL_MS) return
+        }
+        updateBusy = true
+        ioExecutor.execute {
+            try {
+                val update = UpdateManager.checkForUpdate(this)
+                runOnUiThread {
+                    updateBusy = false
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit()
+                        .putLong(LAST_UPDATE_CHECK, System.currentTimeMillis()).apply()
+                    if (update == null) {
+                        if (showFeedback) toast("ARAZO به‌روز است.")
+                        return@runOnUiThread
+                    }
+                    val deferred = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE)
+                        .getString(DEFERRED_UPDATE_VERSION, null)
+                    if (automatic && deferred == update.version) return@runOnUiThread
+                    showAboutUpdateDialog(update)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    updateBusy = false
+                    if (!isFinishing && !isDestroyed && showFeedback) {
+                        toast(error.localizedMessage ?: "بررسی به‌روزرسانی ناموفق بود.")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun maybeCheckForUpdates() {
+        checkForUpdates(showFeedback = false, automatic = true)
     }
 
     private fun downloadAndInstallUpdate(update: AppUpdate) {
         if (updateBusy) return
-        val token = settingsStore.load().githubReadToken
-        if (token.isBlank()) {
-            showGitHubTokenHelp()
-            return
-        }
-
         updateBusy = true
-        updateDownloadCancellation.reset()
-        showUpdateDownloadProgress(update)
-
+        updateCancellation.reset()
+        showUpdateProgress(update)
         val destination = File(
             File(cacheDir, UpdateCleanupReceiver.UPDATE_DIRECTORY),
             UpdateCleanupReceiver.UPDATE_FILE_PREFIX + update.version + ".apk"
         )
-
-        updateExecutor.execute {
+        ioExecutor.execute {
             try {
                 val apk = UpdateManager.downloadVerified(
                     update = update,
-                    token = token,
                     destination = destination,
-                    onProgress = { value ->
+                    onProgress = { fraction ->
                         runOnUiThread {
-                            if (!isFinishing && !isDestroyed) updateDownloadProgress(value)
+                            if (!isFinishing && !isDestroyed) updateDownloadProgress(fraction)
                         }
                     },
-                    cancellation = updateDownloadCancellation
+                    cancellation = updateCancellation
                 )
                 runOnUiThread {
-                    if (isFinishing || isDestroyed || updateDownloadCancellation.isCancelled()) {
+                    if (isFinishing || isDestroyed || updateCancellation.isCancelled()) {
                         apk.delete()
                         updateBusy = false
                         updateProgressDialog?.dismiss()
@@ -467,8 +1062,7 @@ class MainActivity : Activity() {
                     updateProgressDialog = null
                     downloadedUpdateApk = apk
                     getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit()
-                        .remove(DEFERRED_UPDATE_VERSION)
-                        .apply()
+                        .remove(DEFERRED_UPDATE_VERSION).apply()
                     installDownloadedUpdate()
                 }
             } catch (error: Exception) {
@@ -476,120 +1070,88 @@ class MainActivity : Activity() {
                     updateBusy = false
                     updateProgressDialog?.dismiss()
                     updateProgressDialog = null
-                    if (isFinishing || isDestroyed || updateDownloadCancellation.isCancelled()) return@runOnUiThread
-                    Toast.makeText(
-                        this,
-                        error.localizedMessage ?: "دانلود یا بررسی APK ناموفق بود.",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    if (!isFinishing && !isDestroyed && !updateCancellation.isCancelled()) {
+                        toast(error.localizedMessage ?: "دانلود به‌روزرسانی ناموفق بود.")
+                    }
                 }
             }
         }
     }
 
-    private fun showUpdateDownloadProgress(update: AppUpdate) {
+    private fun showUpdateProgress(update: AppUpdate) {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(22), dp(12), dp(22), dp(10))
+            setPadding(dp(20), dp(10), dp(20), dp(10))
         }
-
         updateProgressLabel = TextView(this).apply {
             text = "در حال دریافت نسخهٔ " + update.version + "…"
             textSize = 12f
-            setTextColor(COLOR_SOFT)
+            setTextColor(softText)
         }
         layout.addView(updateProgressLabel)
-
         updateProgressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
-            progress = 0
             isIndeterminate = true
-            progressTintList = ColorStateList.valueOf(COLOR_ACCENT)
-            progressBackgroundTintList = ColorStateList.valueOf(COLOR_DIVIDER)
+            progressTintList = ColorStateList.valueOf(successGreen)
+            progressBackgroundTintList = ColorStateList.valueOf(border)
         }
         layout.addView(updateProgressBar, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(7)
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(7)
         ).apply { topMargin = dp(14) })
-
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("دانلود به‌روزرسانی")
-            .setView(layout)
-            .setNegativeButton("لغو دانلود", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-                updateDownloadCancellation.cancel()
+        val alert = AlertDialog.Builder(this).setTitle("به‌روزرسانی")
+            .setView(layout).setNegativeButton("لغو دانلود", null).create()
+        alert.setCancelable(false)
+        alert.setOnShowListener {
+            alert.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
+                updateCancellation.cancel()
+                alert.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
                 updateProgressLabel?.text = "در حال لغو دانلود…"
-                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
             }
         }
-        dialog.setCancelable(false)
-        updateProgressDialog = dialog
-        dialog.show()
+        updateProgressDialog = alert
+        alert.show()
     }
 
-    private fun updateDownloadProgress(value: Float) {
-        val progress = (value * 100f).toInt().coerceIn(0, 100)
+    private fun updateDownloadProgress(fraction: Float) {
+        val value = (fraction * 100f).toInt().coerceIn(0, 100)
         updateProgressBar?.isIndeterminate = false
-        updateProgressBar?.progress = progress
-        updateProgressLabel?.text = if (progress >= 100) {
+        updateProgressBar?.progress = value
+        updateProgressLabel?.text = if (value >= 100) {
             "دانلود کامل شد؛ در حال بررسی فایل…"
         } else {
-            "در حال دریافت فایل… " + progress + "٪"
+            "در حال دریافت فایل… " + value + "٪"
         }
     }
 
     private fun installDownloadedUpdate() {
         val apk = downloadedUpdateApk
         if (apk == null || !apk.exists()) {
-            Toast.makeText(this, "فایل به‌روزرسانی پیدا نشد؛ دوباره بررسی کن.", Toast.LENGTH_LONG).show()
+            toast("فایل به‌روزرسانی پیدا نشد.")
             return
         }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !packageManager.canRequestPackageInstalls()
         ) {
             pendingInstallAfterPermission = true
-            Toast.makeText(
-                this,
-                "برای نصب، اجازهٔ نصب برنامه از ARAZO را فعال کن.",
-                Toast.LENGTH_LONG
-            ).show()
-            startActivity(
-                Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:" + packageName)
-                )
-            )
+            toast("برای نصب، اجازهٔ نصب برنامه از ARAZO را فعال کن.")
+            startActivity(Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:" + packageName)
+            ))
             return
         }
-
         try {
-            val apkUri = FileProvider.getUriForFile(
-                this,
-                packageName + ".updates",
-                apk
-            )
-            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            val apkUri = FileProvider.getUriForFile(this, packageName + ".updates", apk)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(apkUri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            startActivity(installIntent)
+            startActivity(intent)
             pendingInstallAfterPermission = false
         } catch (error: Exception) {
-            Toast.makeText(
-                this,
-                "باز کردن نصب‌کنندهٔ اندروید ناموفق بود: " + (error.localizedMessage ?: "خطا"),
-                Toast.LENGTH_LONG
-            ).show()
+            toast("بازکردن نصب‌کننده ناموفق بود: " + (error.localizedMessage ?: "خطا"))
         }
-    }
-
-    private fun installedVersionName(): String {
-        @Suppress("DEPRECATION")
-        return packageManager.getPackageInfo(packageName, 0).versionName ?: "نامشخص"
     }
 
     private fun cleanupStaleUpdateFiles() {
@@ -599,20 +1161,36 @@ class MainActivity : Activity() {
             if (file.name.endsWith(".partial") ||
                 (file.name.startsWith(UpdateCleanupReceiver.UPDATE_FILE_PREFIX) &&
                     file.lastModified() < expiry)
-            ) {
-                file.delete()
-            }
+            ) file.delete()
         }
     }
 
-    private fun maybeCheckForUpdates() {
-        val token = settingsStore.load().githubReadToken
-        if (token.isBlank()) return
-        val preferences = getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE)
-        val lastCheck = preferences.getLong(LAST_UPDATE_CHECK, 0L)
-        if (System.currentTimeMillis() - lastCheck >= UPDATE_CHECK_INTERVAL_MS) {
-            checkForUpdates(showFeedback = false, automatic = true)
+    private fun hideKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        imm.hideSoftInputFromWindow(addressInput.windowToken, 0)
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun rounded(color: Int, radius: Int, stroke: Int? = null): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (stroke != null) setStroke(dp(1), stroke)
         }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        val tab = currentTab()
+        if (tab != null && !tab.isHome && tab.webView.canGoBack()) tab.webView.goBack()
+        else if (tab != null && !tab.isHome) showHome()
+        else if (tabs.size > 1 && tab != null) closeTab(tab.id)
+        else super.onBackPressed()
     }
 
     override fun onResume() {
@@ -620,85 +1198,28 @@ class MainActivity : Activity() {
         if (pendingInstallAfterPermission &&
             (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
                 packageManager.canRequestPackageInstalls())
-        ) {
-            installDownloadedUpdate()
-        }
-    }
-
-    private fun createField(value: String, hintText: String, type: Int): EditText {
-        return EditText(this).apply {
-            setText(value)
-            hint = hintText
-            inputType = type
-            setTextColor(COLOR_TEXT)
-            setHintTextColor(COLOR_HINT)
-            textSize = 13f
-            setSingleLine(true)
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = rounded(COLOR_PANEL, 12f, COLOR_DIVIDER)
-        }
-    }
-
-    private fun fieldLabel(value: String): TextView {
-        return TextView(this).apply {
-            text = value
-            textSize = 12f
-            setTextColor(COLOR_SOFT)
-            setPadding(0, dp(10), 0, dp(6))
-        }
-    }
-
-    private fun fieldLayout(): LinearLayout.LayoutParams {
-        return LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(48)
-        )
-    }
-
-    private fun refreshFooter() {
-        chatScreen.refreshFooter(settingsStore.load().apiKey.isNotBlank())
-    }
-
-    private fun rounded(color: Int, radiusDp: Float, strokeColor: Int? = null): GradientDrawable {
-        return GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(radiusDp.toInt()).toFloat()
-            if (strokeColor != null) setStroke(dp(1), strokeColor)
-        }
-    }
-
-    private fun dp(value: Int): Int {
-        return (value * resources.displayMetrics.density).toInt()
+        ) installDownloadedUpdate()
     }
 
     override fun onDestroy() {
-        updateCheckHandler.removeCallbacks(updateCheckRunnable)
-        networkExecutor.shutdownNow()
-        updateDownloadCancellation.cancel()
+        mainHandler.removeCallbacks(updateCheckRunnable)
+        updateCancellation.cancel()
         updateProgressDialog?.dismiss()
         updateProgressDialog = null
-        updateExecutor.shutdownNow()
+        tabs.forEach { tab ->
+            (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
+            tab.webView.stopLoading()
+            tab.webView.destroy()
+        }
+        tabs.clear()
+        ioExecutor.shutdownNow()
         super.onDestroy()
     }
 
     companion object {
-        private const val MAX_CONTEXT_MESSAGES = ChatRequestBuilder.MAX_MESSAGES
         private const val UPDATE_PREFS = "arazo_update_state"
         private const val LAST_UPDATE_CHECK = "last_update_check"
         private const val DEFERRED_UPDATE_VERSION = "deferred_update_version"
         private const val UPDATE_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
-
-        private val COLOR_BACKGROUND = Color.rgb(10, 14, 24)
-        private val COLOR_PANEL = Color.rgb(19, 26, 42)
-        private val COLOR_DIVIDER = Color.rgb(38, 48, 69)
-        private val COLOR_ACCENT = Color.rgb(112, 96, 255)
-        private val COLOR_TEXT = Color.rgb(242, 244, 255)
-        private val COLOR_SOFT = Color.rgb(199, 205, 225)
-        private val COLOR_MUTED = Color.rgb(130, 143, 169)
-        private val COLOR_HINT = Color.rgb(112, 125, 151)
-        private val COLOR_USER_BUBBLE = Color.rgb(93, 79, 212)
-        private val COLOR_ASSISTANT_BUBBLE = Color.rgb(24, 33, 51)
     }
 }
