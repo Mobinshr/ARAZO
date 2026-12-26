@@ -81,14 +81,14 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK build tools
+      - name: Verify preinstalled Android 35 build tools
         if: steps.existing.outputs.exists != 'true'
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android 35 build tools
-        if: steps.existing.outputs.exists != 'true'
+        shell: bash
         run: |
-          sdkmanager "platform-tools" "build-tools;35.0.0" "platforms;android-35"
+          set -euo pipefail
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
+          echo "Android build-tools 35.0.0 are available on the GitHub-hosted runner."
 
       - name: Restore permanent Mobin Apps signing bundle
         if: steps.existing.outputs.exists != 'true'
@@ -345,6 +345,7 @@ jobs:
           OLD_TAGS="$(gh release list \
             --limit 100 \
             --exclude-drafts \
+            --exclude-pre-releases \
             --order asc \
             --json tagName \
             --jq '.[0:-4][].tagName')"
@@ -359,3 +360,16 @@ jobs:
             echo "Deleting old release and tag: $tag"
             gh release delete "$tag" --yes --cleanup-tag
           done <<< "$OLD_TAGS"
+
+          REMAINING_COUNT="$(gh release list \
+            --limit 100 \
+            --exclude-drafts \
+            --exclude-pre-releases \
+            --json tagName \
+            --jq 'length')"
+
+          if (( REMAINING_COUNT > 4 )); then
+            echo "::error::Release retention check failed: $REMAINING_COUNT stable releases remain (maximum is 4)."
+            exit 1
+          fi
+          echo "Release retention verified: $REMAINING_COUNT stable releases remain."
