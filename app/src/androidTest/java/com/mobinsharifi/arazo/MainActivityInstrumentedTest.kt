@@ -39,6 +39,29 @@ class MainActivityInstrumentedTest {
     }
 
     @Test
+    fun fourDotButtonOpensDedicatedMorePageAndBackReturnsToBrowser() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+                val moreButton = findViewWithDescription(root, "بیشتر")
+                assertNotNull(moreButton)
+                moreButton!!.performClick()
+
+                assertNotNull(findText(root, "مدیریت مرورگر و تنظیمات برنامه"))
+                assertNotNull(findText(root, "ابزارهای مرور"))
+                assertNotNull(findText(root, "تنظیمات"))
+                assertNotNull(findText(root, "موتور جست‌وجو"))
+                assertNotNull(findText(root, "دربارهٔ ARAZO"))
+                assertNotNull(findViewWithDescription(root, "بازگشت به مرورگر"))
+
+                findViewWithDescription(root, "بازگشت به مرورگر")!!.performClick()
+                assertEquals(View.VISIBLE, activity.findViewById<EditText>(R.id.browser_address).visibility)
+                assertNotNull(findViewWithDescription(root, "بیشتر"))
+            }
+        }
+    }
+
+    @Test
     fun addressBarStartsEmptyOnNewBrowserHome() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
@@ -47,6 +70,16 @@ class MainActivityInstrumentedTest {
                 assertEquals("جست‌وجو یا نشانی وب را وارد کن", address.hint.toString())
             }
         }
+    }
+
+    private fun findViewWithDescription(view: View, expected: String): View? {
+        if (view.contentDescription?.toString() == expected) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findViewWithDescription(view.getChildAt(index), expected)?.let { return it }
+            }
+        }
+        return null
     }
 
     private fun findText(view: View, expected: String): TextView? {
