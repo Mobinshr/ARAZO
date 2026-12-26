@@ -57,8 +57,13 @@ internal object BrowserUrlResolver {
     }
 
     private fun looksLikeHost(value: String): Boolean {
-        val hostPart = value.substringBefore('/').substringBefore('?').substringBefore('#')
-        return hostPart.contains('.') || hostPart.equals("localhost", ignoreCase = true)
+        val authority = value.substringBefore('/').substringBefore('?').substringBefore('#')
+        val host = when {
+            authority.startsWith("[") && authority.contains("]") -> authority.substringBefore("]")
+            authority.count { it == ':' } == 1 -> authority.substringBeforeLast(':')
+            else -> authority
+        }
+        return host.contains('.') || host.equals("localhost", ignoreCase = true) || host.startsWith("[")
     }
 
     private val SCHEME_PATTERN = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
