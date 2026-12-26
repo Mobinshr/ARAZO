@@ -149,26 +149,11 @@ class MainActivity : Activity() {
             layoutDirection = View.LAYOUT_DIRECTION_LTR
             setPadding(dp(16), dp(9), dp(14), dp(8))
         }
-        brandRow.addView(TextView(this).apply {
-            text = "A"
-            textSize = 20f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(accentBright, accent, Color.rgb(76, 61, 190))
-            ).apply {
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.argb(90, 205, 198, 255))
-            }
-            elevation = dp(3).toFloat()
-        }, LinearLayout.LayoutParams(dp(40), dp(40)))
         val brandCopy = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(11), 0, 0, 0)
+            setPadding(0, 0, 0, 0)
         }
         brandCopy.addView(TextView(this).apply {
             text = "ARAZO"
@@ -176,12 +161,6 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.10f
             setTextColor(textColor)
-        })
-        brandCopy.addView(TextView(this).apply {
-            text = "مرورگر وب فارسی"
-            textSize = 10f
-            setTextColor(mutedText)
-            setPadding(0, dp(1), 0, 0)
         })
         brandRow.addView(brandCopy, LinearLayout.LayoutParams(0, dp(42), 1f))
         brandRow.addView(actionText("↻", "بررسی به‌روزرسانی") {
@@ -245,18 +224,6 @@ class MainActivity : Activity() {
         }
         addressShell.addView(addressInput, LinearLayout.LayoutParams(0, dp(50), 1f))
         addressRow.addView(addressShell, LinearLayout.LayoutParams(0, dp(52), 1f))
-        val goButton = actionText("↗", "رفتن به نشانی") { submitAddress() }.apply {
-            textSize = 22f
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(accentBright, accent)
-            ).apply { cornerRadius = dp(17).toFloat() }
-            setTextColor(Color.WHITE)
-            elevation = dp(2).toFloat()
-        }
-        addressRow.addView(goButton, LinearLayout.LayoutParams(dp(52), dp(52)).apply {
-            leftMargin = dp(9)
-        })
         root.addView(addressRow)
 
         contentFrame = FrameLayout(this).apply {
@@ -543,230 +510,8 @@ class MainActivity : Activity() {
     }
 
     private fun buildHomeView(): View {
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-        }
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(18), dp(18), dp(18), dp(24))
-        }
-        val hero = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(22), dp(23), dp(22), dp(24))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(66, 57, 153), Color.rgb(37, 45, 99), Color.rgb(19, 28, 49))
-            ).apply {
-                cornerRadius = dp(25).toFloat()
-                setStroke(dp(1), Color.rgb(69, 76, 133))
-            }
-            elevation = dp(3).toFloat()
-        }
-        hero.addView(TextView(this).apply {
-            text = "مرورگر همراه تو"
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(225, 222, 255))
-            setPadding(dp(11), dp(5), dp(11), dp(5))
-            background = rounded(Color.argb(36, 255, 255, 255), 20)
-        }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, dp(27)
-        ).apply { bottomMargin = dp(14) })
-        hero.addView(TextView(this).apply {
-            text = "ARAZO"
-            textSize = 29f
-            letterSpacing = 0.12f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.RIGHT
-            setTextColor(Color.WHITE)
-        })
-        hero.addView(TextView(this).apply {
-            text = "دنیای وب، در دسترس تو"
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.RIGHT
-            setTextColor(Color.rgb(236, 235, 255))
-            setPadding(0, dp(7), 0, 0)
-        })
-        hero.addView(TextView(this).apply {
-            text = "جست‌وجو کن، بخوان و چیزهای تازه کشف کن."
-            textSize = 12f
-            gravity = Gravity.RIGHT
-            setTextColor(Color.rgb(194, 198, 230))
-            setPadding(0, dp(8), 0, 0)
-        })
-        page.addView(hero, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
-
-        page.addView(sectionTitle("دسترسی سریع"))
-        val quickSites = listOf(
-            Triple("G", "Google", "https://www.google.com"),
-            Triple("Y", "YouTube", "https://m.youtube.com"),
-            Triple("W", "Wikipedia", "https://fa.wikipedia.org"),
-            Triple("A", "Aparat", "https://www.aparat.com")
-        )
-        quickSites.chunked(2).forEach { rowItems ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutDirection = View.LAYOUT_DIRECTION_LTR
-            }
-            rowItems.forEach { site ->
-                row.addView(siteCard(site.first, site.second) { loadUrl(site.third) },
-                    LinearLayout.LayoutParams(0, dp(86), 1f).apply {
-                        rightMargin = dp(5)
-                        leftMargin = dp(5)
-                        bottomMargin = dp(9)
-                    })
-            }
-            if (rowItems.size == 1) row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-            page.addView(row)
-        }
-
-        val quickActions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-        quickActions.addView(pill("☆  نشانک‌ها") {
-            showEntries(storage.bookmarks(), "نشانک‌ها", true)
-        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(5) })
-        quickActions.addView(pill("◷  تاریخچه") {
-            showEntries(storage.history(), "تاریخچه", false)
-        }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(5) })
-        page.addView(quickActions, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
-        ))
-
-        val bookmarks = storage.bookmarks().take(5)
-        if (bookmarks.isNotEmpty()) {
-            page.addView(sectionTitle("نشانک‌های اخیر"))
-            bookmarks.forEach { entry ->
-                page.addView(entryRow(entry) { loadUrl(entry.url) })
-            }
-        }
-        page.addView(TextView(this).apply {
-            text = "ARAZO  ·  همراه تو در وب"
-            textSize = 10f
-            gravity = Gravity.CENTER
-            setTextColor(mutedText)
-            setPadding(0, dp(27), 0, dp(6))
-        })
-        scroll.addView(page)
-        return scroll
-    }
-
-    private fun sectionTitle(value: String): TextView = TextView(this).apply {
-        text = value
-        textSize = 14f
-        typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
-        setTextColor(softText)
-        setPadding(dp(3), dp(23), dp(3), dp(11))
-    }
-
-    private fun siteCard(symbol: String, name: String, action: () -> Unit): View {
-        val tones = when (name) {
-            "Google" -> intArrayOf(Color.rgb(66, 133, 244), Color.rgb(41, 91, 190))
-            "YouTube" -> intArrayOf(Color.rgb(255, 78, 78), Color.rgb(190, 38, 58))
-            "Wikipedia" -> intArrayOf(Color.rgb(95, 111, 130), Color.rgb(52, 65, 83))
-            else -> intArrayOf(Color.rgb(37, 180, 151), Color.rgb(23, 120, 115))
-        }
-        val subtitle = when (name) {
-            "Google" -> "google.com"
-            "YouTube" -> "youtube.com"
-            "Wikipedia" -> "fa.wikipedia.org"
-            else -> "aparat.com"
-        }
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(13), dp(10), dp(13), dp(10))
-            background = rounded(panel, 18, border)
-            isClickable = true
-            isFocusable = true
-            elevation = dp(1).toFloat()
-            setOnClickListener { action() }
-        }
-        card.addView(TextView(this).apply {
-            text = symbol
-            textSize = 17f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR, tones
-            ).apply { cornerRadius = dp(13).toFloat() }
-        }, LinearLayout.LayoutParams(dp(40), dp(40)))
-        val siteCopy = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(10), 0, 0, 0)
-        }
-        siteCopy.addView(TextView(this).apply {
-            text = name
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(textColor)
-            maxLines = 1
-        })
-        siteCopy.addView(TextView(this).apply {
-            text = subtitle
-            textSize = 9.5f
-            setTextColor(mutedText)
-            setPadding(0, dp(3), 0, 0)
-            maxLines = 1
-        })
-        card.addView(siteCopy, LinearLayout.LayoutParams(0, dp(42), 1f))
-        return card
-    }
-
-    private fun pill(label: String, action: () -> Unit): TextView =
-        TextView(this).apply {
-            text = label
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(softText)
-            background = rounded(panelRaised, 16, border)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { action() }
-        }
-
-    private fun entryRow(entry: BrowserEntry, action: () -> Unit): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = rounded(panel, 16, border)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { action() }
-        }
-        row.addView(TextView(this).apply {
-            text = entry.title
-            textSize = 13f
-            setTextColor(textColor)
-            maxLines = 1
-        })
-        row.addView(TextView(this).apply {
-            text = entry.url
-            textSize = 10f
-            setTextColor(mutedText)
-            maxLines = 1
-            setPadding(0, dp(4), 0, 0)
-        })
-        row.layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(7) }
-        return row
+        // The home canvas is intentionally empty; address/search and bottom navigation remain available.
+        return View(this)
     }
 
     private fun loadUrl(url: String) {
