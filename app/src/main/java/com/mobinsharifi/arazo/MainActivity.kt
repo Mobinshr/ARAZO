@@ -593,7 +593,9 @@ class MainActivity : Activity() {
             cacheMode = WebSettings.LOAD_DEFAULT
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
+            textZoom = uiSettings.optInt("pageZoom", 100).coerceIn(80, 150)
         }
+        webView.setInitialScale(uiSettings.optInt("pageZoom", 100).coerceIn(80, 150))
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
 
         webView.webViewClient = object : WebViewClient() {
