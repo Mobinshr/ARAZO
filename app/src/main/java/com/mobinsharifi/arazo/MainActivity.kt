@@ -36,6 +36,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -60,19 +61,22 @@ class MainActivity : Activity() {
 
     private data class BrowserTab(
         val id: Long,
-        val webView: WebView,
+        var webView: WebView,
         var title: String = "برگهٔ جدید",
         var url: String = "",
-        var isHome: Boolean = true
+        var isHome: Boolean = true,
+        var isLoaded: Boolean = false
     )
 
     private lateinit var storage: BrowserStorage
+    private lateinit var sessionStore: BrowserSessionStore
     private lateinit var root: LinearLayout
     private lateinit var brandRow: LinearLayout
     private lateinit var addressRow: LinearLayout
     private lateinit var bottomBar: LinearLayout
     private lateinit var contentFrame: FrameLayout
     private lateinit var addressInput: EditText
+    private lateinit var securityIndicator: TextView
     private lateinit var progressBar: ProgressBar
     private lateinit var tabCountView: TextView
     private lateinit var bookmarkButton: BrowserIconView
@@ -114,6 +118,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         storage = BrowserStorage(this)
+        sessionStore = BrowserSessionStore(this)
         removeLegacyChatSettings()
         window.statusBarColor = background
         window.navigationBarColor = background
@@ -124,7 +129,7 @@ class MainActivity : Activity() {
         }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildInterface()
-        createTab(showHome = true)
+        if (!restoreSession()) createTab(showHome = true)
         cleanupStaleUpdateFiles()
         window.decorView.post {
             maybeCheckForUpdates()
@@ -204,9 +209,19 @@ class MainActivity : Activity() {
             background = rounded(panel, 19, border)
             elevation = dp(2).toFloat()
         }
-        addressShell.addView(BrowserIconView("search", accentBright, 20f), LinearLayout.LayoutParams(
+        addressShell.addView(BrowserIconView(this@MainActivity, "search", accentBright, 20f), LinearLayout.LayoutParams(
             dp(30), dp(50)
         ))
+        securityIndicator = TextView(this).apply {
+            id = R.id.browser_security_status
+            textSize = 9.5f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            maxLines = 1
+            visibility = View.GONE
+            setPadding(dp(2), 0, dp(2), 0)
+        }
+        addressShell.addView(securityIndicator, LinearLayout.LayoutParams(dp(43), dp(50)))
         addressInput = EditText(this).apply {
             id = R.id.browser_address
             hint = "جست‌وجو یا نشانی وب را وارد کن"
@@ -250,10 +265,10 @@ class MainActivity : Activity() {
             setPadding(dp(7), dp(5), dp(7), dp(5))
             elevation = dp(8).toFloat()
         }
-        backNavIcon = BrowserIconView("back", mutedText, 21f)
-        forwardNavIcon = BrowserIconView("forward", mutedText, 21f)
-        homeNavIcon = BrowserIconView("home", accentBright, 21f)
-        bookmarkButton = BrowserIconView("bookmark", mutedText, 20f)
+        backNavIcon = BrowserIconView(this@MainActivity, "back", mutedText, 21f)
+        forwardNavIcon = BrowserIconView(this@MainActivity, "forward", mutedText, 21f)
+        homeNavIcon = BrowserIconView(this@MainActivity, "home", accentBright, 21f)
+        bookmarkButton = BrowserIconView(this@MainActivity, "bookmark", mutedText, 20f)
 
         bottomBar.addView(navigationItem(backNavIcon, "بازگشت") { goBack() }, equalBottomLayout())
         bottomBar.addView(navigationItem(forwardNavIcon, "جلو") { goForward() }, equalBottomLayout())
@@ -317,7 +332,7 @@ class MainActivity : Activity() {
             isClickable = true
             isFocusable = true
             background = rippleBackground(rounded(panelRaised, 15, border))
-            addView(BrowserIconView(icon, accentBright, 21f), FrameLayout.LayoutParams(
+            addView(BrowserIconView(this@MainActivity, icon, accentBright, 21f), FrameLayout.LayoutParams(
                 dp(25), dp(25), Gravity.CENTER
             ))
             setOnClickListener { action() }
@@ -332,7 +347,15 @@ class MainActivity : Activity() {
         )
 
     private fun createTab(showHome: Boolean, initialUrl: String? = null) {
-        val tab = BrowserTab(nextTabId++, WebView(this))
+        if (tabs.size >= MAX_TABS) {
+            toast("حداکثر $MAX_TABS برگه می‌توانی هم‌زمان باز داشته باشی.")
+            return
+        }
+        val tab = BrowserTab(
+            id = nextTabId++,
+            webView = WebView(this),
+            isLoaded = !showHome && !initialUrl.isNullOrBlank()
+        )
         configureWebView(tab)
         tabs.add(tab)
         currentTabId = tab.id
@@ -342,6 +365,45 @@ class MainActivity : Activity() {
             tab.webView.loadUrl(initialUrl)
         }
         renderCurrentTab()
+        loadTabIfNeeded(tab)
+        persistSession()
+    }
+
+    private fun restoreSession(): Boolean {
+        val snapshot = sessionStore.load()
+        if (snapshot.tabs.isEmpty()) return false
+        snapshot.tabs.take(MAX_TABS).forEach { saved ->
+            val tab = BrowserTab(
+                id = nextTabId++,
+                webView = WebView(this),
+                title = saved.title,
+                url = saved.url,
+                isHome = saved.url.isBlank(),
+                isLoaded = false
+            )
+            configureWebView(tab)
+            tabs.add(tab)
+        }
+        currentTabId = tabs[snapshot.currentIndex.coerceIn(0, tabs.lastIndex)].id
+        renderCurrentTab()
+        currentTab()?.let { loadTabIfNeeded(it) }
+        return true
+    }
+
+    private fun loadTabIfNeeded(tab: BrowserTab) {
+        if (!tab.isHome && !tab.isLoaded && tab.url.isNotBlank()) {
+            tab.isLoaded = true
+            tab.webView.loadUrl(tab.url)
+        }
+    }
+
+    private fun persistSession() {
+        if (!::sessionStore.isInitialized) return
+        val currentIndex = tabs.indexOfFirst { it.id == currentTabId }.coerceAtLeast(0)
+        sessionStore.save(
+            tabs.map { BrowserSessionTab(url = if (it.isHome) "" else it.url, title = it.title) },
+            currentIndex
+        )
     }
 
     private fun configureWebView(tab: BrowserTab) {
@@ -379,7 +441,9 @@ class MainActivity : Activity() {
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 tab.isHome = false
+                tab.isLoaded = true
                 tab.url = url
+                if (currentTabId == tab.id) updateSecurityIndicator(url)
                 if (currentTabId == tab.id) {
                     addressInput.setText(url)
                     progressBar.visibility = View.VISIBLE
@@ -392,8 +456,10 @@ class MainActivity : Activity() {
                 tab.url = url
                 tab.title = view.title?.takeIf { it.isNotBlank() } ?: url
                 storage.addHistory(tab.title, url)
+                persistSession()
                 if (currentTabId == tab.id) {
                     addressInput.setText(url)
+                    updateSecurityIndicator(url)
                     addressInput.setSelection(addressInput.text.length)
                     progressBar.visibility = View.GONE
                     updateNavigationControls()
@@ -427,6 +493,26 @@ class MainActivity : Activity() {
             ) {
                 callback.backToSafety(true)
                 if (currentTabId == tab.id) toast("این صفحه ممکن است ناامن باشد و مسدود شد.")
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView,
+                detail: RenderProcessGoneDetail
+            ): Boolean {
+                if (view !== tab.webView) return true
+                (view.parent as? ViewGroup)?.removeView(view)
+                runCatching { view.stopLoading() }
+                runCatching { view.destroy() }
+                tab.webView = WebView(this@MainActivity)
+                tab.isLoaded = false
+                configureWebView(tab)
+                if (currentTabId == tab.id) {
+                    renderCurrentTab()
+                    loadTabIfNeeded(tab)
+                    toast("موتور نمایش صفحه متوقف شد؛ صفحه دوباره بارگذاری شد.")
+                }
+                persistSession()
+                return true
             }
         }
 
@@ -530,6 +616,29 @@ class MainActivity : Activity() {
         tabCountView.text = tabs.size.toString()
         updateNavigationControls()
         updateBookmarkState()
+        updateSecurityIndicator(if (tab.isHome) "" else tab.url)
+    }
+
+    private fun updateSecurityIndicator(url: String) {
+        when (BrowserTransportSecurity.classify(url)) {
+            BrowserTransportSecurity.SECURE -> {
+                securityIndicator.text = "HTTPS"
+                securityIndicator.contentDescription = "اتصال رمزنگاری‌شدهٔ HTTPS"
+                securityIndicator.setTextColor(successGreen)
+                securityIndicator.visibility = View.VISIBLE
+            }
+            BrowserTransportSecurity.INSECURE -> {
+                securityIndicator.text = "HTTP"
+                securityIndicator.contentDescription = "اتصال ناامن HTTP؛ داده‌ها رمزنگاری نمی‌شوند"
+                securityIndicator.setTextColor(Color.rgb(255, 115, 115))
+                securityIndicator.visibility = View.VISIBLE
+            }
+            BrowserTransportSecurity.UNKNOWN -> {
+                securityIndicator.text = ""
+                securityIndicator.contentDescription = ""
+                securityIndicator.visibility = View.GONE
+            }
+        }
     }
 
     private fun buildHomeView(): View {
@@ -545,8 +654,10 @@ class MainActivity : Activity() {
         }
         tab.isHome = false
         tab.url = url
+        tab.isLoaded = true
         tab.webView.loadUrl(url)
         renderCurrentTab()
+        persistSession()
     }
 
     private fun showHome() {
@@ -648,6 +759,8 @@ class MainActivity : Activity() {
         if (tabs.none { it.id == id }) return
         currentTabId = id
         renderCurrentTab()
+        currentTab()?.let { loadTabIfNeeded(it) }
+        persistSession()
     }
 
     private fun closeTab(id: Long) {
@@ -663,6 +776,8 @@ class MainActivity : Activity() {
         }
         if (currentTabId == id) currentTabId = tabs[minOf(index, tabs.lastIndex)].id
         renderCurrentTab()
+        currentTab()?.let { loadTabIfNeeded(it) }
+        persistSession()
     }
 
     private fun currentTab(): BrowserTab? = tabs.firstOrNull { it.id == currentTabId }
@@ -758,7 +873,7 @@ class MainActivity : Activity() {
             onLongClick()
             true
         }
-        addView(BrowserIconView(icon, accentBright, 19f), LinearLayout.LayoutParams(
+        addView(BrowserIconView(this@MainActivity, icon, accentBright, 19f), LinearLayout.LayoutParams(
             dp(42), dp(43)
         ).apply { leftMargin = dp(10) })
         val copy = LinearLayout(this@MainActivity).apply {
@@ -785,7 +900,7 @@ class MainActivity : Activity() {
             textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
         })
         addView(copy, LinearLayout.LayoutParams(0, dp(43), 1f))
-        addView(BrowserIconView("chevron", mutedText, 16f), LinearLayout.LayoutParams(
+        addView(BrowserIconView(this@MainActivity, "chevron", mutedText, 16f), LinearLayout.LayoutParams(
             dp(20), dp(30)
         ))
         layoutParams = LinearLayout.LayoutParams(
@@ -1012,7 +1127,7 @@ class MainActivity : Activity() {
                 action()
             }
         }
-        item.addView(BrowserIconView(symbol, accentBright, 20f), LinearLayout.LayoutParams(
+        item.addView(BrowserIconView(this@MainActivity, symbol, accentBright, 20f), LinearLayout.LayoutParams(
             dp(45), dp(45)
         ))
         val copy = LinearLayout(this).apply {
@@ -1036,7 +1151,7 @@ class MainActivity : Activity() {
             maxLines = 2
         })
         item.addView(copy, LinearLayout.LayoutParams(0, dp(46), 1f))
-        item.addView(BrowserIconView("chevron", mutedText, 16f), LinearLayout.LayoutParams(
+        item.addView(BrowserIconView(this@MainActivity, "chevron", mutedText, 16f), LinearLayout.LayoutParams(
             dp(20), dp(42)
         ))
         container.addView(item, LinearLayout.LayoutParams(
@@ -1061,7 +1176,7 @@ class MainActivity : Activity() {
             isClickable = true
             isFocusable = true
         }
-        item.addView(BrowserIconView(icon, accentBright, 20f), LinearLayout.LayoutParams(
+        item.addView(BrowserIconView(this@MainActivity, icon, accentBright, 20f), LinearLayout.LayoutParams(
             dp(45), dp(45)
         ))
         val copy = LinearLayout(this).apply {
@@ -1168,7 +1283,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(11), dp(12), dp(11))
             background = rounded(Color.rgb(48, 39, 43), 14, Color.rgb(100, 66, 75))
         }
-        notice.addView(BrowserIconView("info", Color.rgb(255, 180, 190), 18f),
+        notice.addView(BrowserIconView(this@MainActivity, "info", Color.rgb(255, 180, 190), 18f),
             LinearLayout.LayoutParams(dp(28), dp(30)))
         notice.addView(TextView(this).apply {
             text = "این عملیات قابل بازگشت نیست."
@@ -1269,7 +1384,7 @@ class MainActivity : Activity() {
         contentDisposition: String?,
         mimeType: String?
     ) {
-        val url = rawUrl?.takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }
+        val url = rawUrl?.takeIf { BrowserDownloadPolicy.isSafeHttpUrl(it) }
         if (url == null) {
             toast("نشانی دانلود معتبر نیست.")
             return
@@ -1279,7 +1394,7 @@ class MainActivity : Activity() {
             .take(120).ifBlank { "download" }
         val content = dialogContent(
             "دریافت فایل",
-            "فایل زیر در پوشهٔ Downloads دستگاه ذخیره می‌شود."
+            "فایل در پوشهٔ Downloads ذخیره می‌شود. برای ایمنی، کوکی ورود سایت به دانلود منیجر منتقل نمی‌شود؛ فایل‌های نیازمند نشست ورود ممکن است دانلود نشوند."
         )
         val fileCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1288,7 +1403,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(13), dp(12), dp(13))
             background = rounded(panel, 15, border)
         }
-        fileCard.addView(BrowserIconView("download", accentBright, 20f),
+        fileCard.addView(BrowserIconView(this@MainActivity, "download", accentBright, 20f),
             LinearLayout.LayoutParams(dp(40), dp(42)))
         fileCard.addView(TextView(this).apply {
             text = filename
@@ -1312,7 +1427,7 @@ class MainActivity : Activity() {
                         setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
                         if (!mimeType.isNullOrBlank()) setMimeType(mimeType)
                         if (!userAgent.isNullOrBlank()) addRequestHeader("User-Agent", userAgent)
-                        CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+                        // Never forward WebView session cookies to DownloadManager: redirects can cross origins.
                     }
                     val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                     manager.enqueue(request)
@@ -1713,143 +1828,6 @@ class MainActivity : Activity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
-    private inner class BrowserIconView(
-        private val iconName: String,
-        initialTint: Int,
-        private val iconSizeDp: Float = 22f
-    ) : View(this@MainActivity) {
-        private val brush = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-            strokeWidth = 1.9f
-        }
-        private var tint: Int = initialTint
-        private var filled: Boolean = false
-
-        fun setTint(value: Int) {
-            tint = value
-            invalidate()
-        }
-
-        fun setFilled(value: Boolean) {
-            filled = value
-            invalidate()
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            canvas.save()
-            canvas.translate(width / 2f, height / 2f)
-            val scale = iconSizeDp / 24f
-            canvas.scale(scale, scale)
-            brush.color = tint
-            brush.style = Paint.Style.STROKE
-            brush.strokeWidth = 1.9f
-            val path = Path()
-            when (iconName) {
-                "back" -> {
-                    path.moveTo(5f, -8f); path.lineTo(-3f, 0f); path.lineTo(5f, 8f)
-                    canvas.drawPath(path, brush)
-                    canvas.drawLine(-3f, 0f, 9f, 0f, brush)
-                }
-                "forward", "chevron" -> {
-                    path.moveTo(-5f, -8f); path.lineTo(3f, 0f); path.lineTo(-5f, 8f)
-                    canvas.drawPath(path, brush)
-                }
-                "home" -> {
-                    path.moveTo(-10f, -1f); path.lineTo(0f, -10f); path.lineTo(10f, -1f)
-                    path.moveTo(-7f, -3f); path.lineTo(-7f, 9f); path.lineTo(7f, 9f)
-                    path.lineTo(7f, -3f)
-                    canvas.drawPath(path, brush)
-                    canvas.drawRect(RectF(-2.5f, 3f, 2.5f, 9f), brush)
-                }
-                "bookmark" -> {
-                    path.moveTo(-6.5f, -9f); path.lineTo(6.5f, -9f)
-                    path.lineTo(6.5f, 9f); path.lineTo(0f, 4f)
-                    path.lineTo(-6.5f, 9f); path.close()
-                    if (filled) {
-                        brush.style = Paint.Style.FILL
-                        canvas.drawPath(path, brush)
-                    } else canvas.drawPath(path, brush)
-                }
-                "tabs" -> {
-                    canvas.drawRoundRect(RectF(-8f, -9f, 8f, 9f), 3f, 3f, brush)
-                    canvas.drawLine(-4f, -5f, 4f, -5f, brush)
-                    canvas.drawLine(-4f, -1f, 4f, -1f, brush)
-                }
-                "update", "refresh" -> {
-                    canvas.drawArc(RectF(-8.5f, -8.5f, 8.5f, 8.5f), -48f, 285f, false, brush)
-                    path.moveTo(4f, -10f); path.lineTo(9f, -8f); path.lineTo(8f, -3f)
-                    canvas.drawPath(path, brush)
-                }
-                "search" -> {
-                    canvas.drawCircle(-2f, -2f, 6.5f, brush)
-                    canvas.drawLine(3f, 3f, 9f, 9f, brush)
-                }
-                "more" -> {
-                    brush.style = Paint.Style.FILL
-                    canvas.drawCircle(-4.5f, -4.5f, 2.2f, brush)
-                    canvas.drawCircle(4.5f, -4.5f, 2.2f, brush)
-                    canvas.drawCircle(-4.5f, 4.5f, 2.2f, brush)
-                    canvas.drawCircle(4.5f, 4.5f, 2.2f, brush)
-                }
-                "plus" -> {
-                    canvas.drawLine(0f, -8f, 0f, 8f, brush)
-                    canvas.drawLine(-8f, 0f, 8f, 0f, brush)
-                }
-                "history" -> {
-                    canvas.drawCircle(0f, 0f, 8.5f, brush)
-                    canvas.drawLine(0f, 0f, 0f, -5f, brush)
-                    canvas.drawLine(0f, 0f, 5f, 3f, brush)
-                    path.moveTo(-9f, -8f); path.lineTo(-9f, -3f); path.lineTo(-4f, -3f)
-                    canvas.drawPath(path, brush)
-                }
-                "desktop" -> {
-                    canvas.drawRoundRect(RectF(-10f, -8f, 10f, 5f), 2f, 2f, brush)
-                    canvas.drawLine(0f, 5f, 0f, 9f, brush)
-                    canvas.drawLine(-5f, 9f, 5f, 9f, brush)
-                }
-                "clear" -> {
-                    canvas.drawRoundRect(RectF(-6f, -5f, 6f, 9f), 1.5f, 1.5f, brush)
-                    canvas.drawLine(-9f, -8f, 9f, -8f, brush)
-                    canvas.drawLine(-3f, -10f, 3f, -10f, brush)
-                    canvas.drawLine(-2f, -2f, -2f, 5f, brush)
-                    canvas.drawLine(2f, -2f, 2f, 5f, brush)
-                }
-                "info" -> {
-                    canvas.drawCircle(0f, 0f, 9f, brush)
-                    canvas.drawCircle(0f, -4.5f, 1f, brush)
-                    canvas.drawLine(0f, -0.5f, 0f, 5f, brush)
-                }
-                "download" -> {
-                    canvas.drawLine(0f, -9f, 0f, 4f, brush)
-                    path.moveTo(-5f, -1f); path.lineTo(0f, 4f); path.lineTo(5f, -1f)
-                    canvas.drawPath(path, brush)
-                    canvas.drawLine(-8f, 9f, 8f, 9f, brush)
-                }
-                "settings" -> {
-                    canvas.drawCircle(0f, 0f, 7f, brush)
-                    canvas.drawCircle(0f, 0f, 2.5f, brush)
-                    for (angle in 0..7) {
-                        val radians = Math.toRadians(angle * 45.0)
-                        val x1 = kotlin.math.cos(radians).toFloat() * 8f
-                        val y1 = kotlin.math.sin(radians).toFloat() * 8f
-                        val x2 = kotlin.math.cos(radians).toFloat() * 10f
-                        val y2 = kotlin.math.sin(radians).toFloat() * 10f
-                        canvas.drawLine(x1, y1, x2, y2, brush)
-                    }
-                }
-                "close" -> {
-                    canvas.drawLine(-7f, -7f, 7f, 7f, brush)
-                    canvas.drawLine(7f, -7f, -7f, 7f, brush)
-                }
-                else -> canvas.drawCircle(0f, 0f, 8f, brush)
-            }
-            canvas.restore()
-        }
-    }
-
     private fun rounded(color: Int, radius: Int, stroke: Int? = null): GradientDrawable =
         GradientDrawable().apply {
             setColor(color)
@@ -1871,6 +1849,11 @@ class MainActivity : Activity() {
         else if (tab != null && !tab.isHome) showHome()
         else if (tabs.size > 1 && tab != null) closeTab(tab.id)
         else super.onBackPressed()
+    }
+
+    override fun onPause() {
+        persistSession()
+        super.onPause()
     }
 
     override fun onResume() {
@@ -1897,6 +1880,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        internal const val MAX_TABS = 8
         private const val UI_PREFS = "arazo_ui_preferences"
         private const val HIDE_BOTTOM_BAR = "hide_bottom_bar"
         private const val UPDATE_PREFS = "arazo_update_state"

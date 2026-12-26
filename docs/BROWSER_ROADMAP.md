@@ -116,3 +116,15 @@ ARAZO موتور مرورگر مستقل نیست؛ امنیت و قابلیت�
 - [x] آپدیتر عمومی بدون PAT
 - [ ] تست نهایی Android 10 و انتشار APK امضاشده
 - [ ] تکمیل بررسی امنیتی release
+
+
+## اصلاحات نسخهٔ 2.0.5
+
+- انتقال کوکی‌های WebView به Android Download Manager حذف شد؛ دانلودهایی که به احراز هویت کوکی‌محور وابسته‌اند ممکن است به مسیر دانلود جداگانه نیاز داشته باشند.
+- URLهای دانلود باید HTTP/HTTPS معتبر و بدون user-info باشند.
+- وضعیت HTTP و HTTPS در نوار آدرس نشان داده می‌شود.
+- URL و عنوان حداکثر هشت تب باز و تب انتخاب‌شده در SharedPreferences خصوصی ذخیره می‌شود؛ کوکی و تاریخچهٔ پیمایش WebView بازیابی نمی‌شوند.
+- تعداد تب‌های هم‌زمان به هشت محدود شده است.
+- توقف فرایند Render WebView با جایگزینی WebView و بارگذاری مجدد آخرین URL مدیریت می‌شود.
+- ماژول‌های BrowserSessionStore، BrowserDownloadPolicy، BrowserTransportSecurity و BrowserIconView از MainActivity جدا شده‌اند.
+- CodeQL برای تحلیل ایستا در Pull Request و push به main افزوده شده است.
