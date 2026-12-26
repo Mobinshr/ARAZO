@@ -714,6 +714,7 @@ class MainActivity : Activity() {
     private fun handleNavigation(uri: Uri): Boolean {
         val scheme = uri.scheme?.lowercase() ?: return true
         if (scheme == "http" || scheme == "https") return false
+        if (scheme == "about" && uri.toString().equals("about:blank", true)) return false
         if (scheme == "mailto" || scheme == "tel") {
             val dialog = AlertDialog.Builder(this)
                 .setTitle("بازکردن برنامهٔ دیگر")
