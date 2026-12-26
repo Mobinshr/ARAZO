@@ -38,6 +38,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
+import android.webkit.JsResult
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -216,18 +217,33 @@ class MainActivity : Activity() {
             }
             addJavascriptInterface(ChromeBridge(), "NativeBrowser")
             webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                    request.url.scheme != "file"
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
 
                 @Suppress("DEPRECATION")
-                override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
-                    !url.startsWith("file:", true)
+                override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = true
 
                 override fun onPageFinished(view: WebView, url: String) {
                     chromePageReady = true
                     pushBrowserState()
                     notifyChromeProgress(100, "آماده")
                     view.post { updateActiveWebViewLayout() }
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onJsConfirm(
+                    view: WebView,
+                    url: String,
+                    message: String,
+                    result: JsResult
+                ): Boolean {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("تأیید عملیات")
+                        .setMessage(message.take(500))
+                        .setPositiveButton("تأیید") { _, _ -> result.confirm() }
+                        .setNegativeButton("انصراف") { _, _ -> result.cancel() }
+                        .setOnCancelListener { result.cancel() }
+                        .show()
+                    return true
                 }
             }
         }
