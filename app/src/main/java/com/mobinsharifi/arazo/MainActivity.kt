@@ -184,11 +184,15 @@ class MainActivity : Activity() {
             setPadding(0, dp(1), 0, 0)
         })
         brandRow.addView(brandCopy, LinearLayout.LayoutParams(0, dp(42), 1f))
-        brandRow.addView(actionText("↻", "بررسی به‌روزرسانی").apply {
+        brandRow.addView(actionText("↻", "بررسی به‌روزرسانی") {
+            checkForUpdates(showFeedback = true)
+        }.apply {
             textSize = 20f
             background = rounded(panelRaised, 14, border)
         }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(7) })
-        brandRow.addView(actionText("⋮", "منوی مرورگر").apply {
+        brandRow.addView(actionText("⋮", "منوی مرورگر") {
+            showBrowserMenu()
+        }.apply {
             textSize = 21f
             background = rounded(panelRaised, 14, border)
         }, LinearLayout.LayoutParams(dp(40), dp(40)))
