@@ -1,38 +1,31 @@
 name: Android Release
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - VERSION
-      - CHANGELOG.md
-      - app/**
-      - build.gradle.kts
-      - settings.gradle.kts
-      - gradle.properties
-      - gradle/**
-      - gradlew
-      - gradlew.bat
-      - backend/**
-      - .github/workflows/private-release.yml
-  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Android CI
+    types:
+      - completed
 
 permissions:
+  actions: read
   contents: write
 
 concurrency:
-  group: arazo-private-release
+  group: arazo-public-release
   cancel-in-progress: false
 
 jobs:
   release:
-    name: Build and publish signed APK
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push'
+    name: Sign and publish the tested browser APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
-      - name: Checkout
+      - name: Checkout the exact CI-tested commit
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Read version
         id: version
@@ -58,12 +51,44 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Set up JDK 17
+      - name: Download the exact unsigned APK from successful Android CI
+        if: steps.existing.outputs.exists != 'true'
+        uses: actions/download-artifact@v6
+        with:
+          name: ARAZO-${{ steps.version.outputs.version }}-unsigned-release
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+          path: dist/unsigned
+
+      - name: Verify the CI artifact and record tested commit
+        if: steps.existing.outputs.exists != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s dist/unsigned/app-release-unsigned.apk
+          echo "CI run: ${{ github.event.workflow_run.id }}"
+          echo "CI tested commit: ${{ github.event.workflow_run.head_sha }}"
+          CHECKED_OUT_SHA="$(git rev-parse HEAD)"
+          echo "Release commit: $CHECKED_OUT_SHA"
+          test "$CHECKED_OUT_SHA" = "${{ github.event.workflow_run.head_sha }}"
+          cp dist/unsigned/app-release-unsigned.apk "$RUNNER_TEMP/ARAZO-unsigned.apk"
+
+      - name: Set up JDK 17 for signing verification
         if: steps.existing.outputs.exists != 'true'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Set up Android SDK build tools
+        if: steps.existing.outputs.exists != 'true'
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 35 build tools
+        if: steps.existing.outputs.exists != 'true'
+        run: |
+          sdkmanager "platform-tools" "build-tools;35.0.0" "platforms;android-35"
 
       - name: Restore permanent Mobin Apps signing bundle
         if: steps.existing.outputs.exists != 'true'
@@ -148,65 +173,14 @@ jobs:
           print("Mobin Apps signing bundle parsed and keystore validated.")
           PY
 
-      - name: Set up Gradle from the project wrapper
-        if: steps.existing.outputs.exists != 'true'
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Set up Node.js for Worker tests
-        if: steps.existing.outputs.exists != 'true'
-        uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-
-      - name: Test Cloudflare Worker
-        if: steps.existing.outputs.exists != 'true'
-        working-directory: backend/cloudflare-worker
-        run: npm test
-
-      - name: Enable KVM for Android emulator (with TCG fallback)
-        if: steps.existing.outputs.exists != 'true'
-        shell: bash
-        run: |
-          if [[ -e /dev/kvm ]]; then
-            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-            sudo udevadm control --reload-rules
-            sudo udevadm trigger --name-match=kvm
-            for attempt in {1..10}; do
-              if [[ -r /dev/kvm && -w /dev/kvm ]]; then
-                echo "KVM hardware acceleration is available."
-                exit 0
-              fi
-              sleep 1
-            done
-            echo "KVM exists but is not accessible; falling back to TCG."
-          else
-            echo "KVM device is unavailable; falling back to TCG."
-          fi
-          echo "ANDROID_I_WANT_MY_TCG=yes" >> "$GITHUB_ENV"
-
-      - name: Run Android unit and device tests before release build
-        if: steps.existing.outputs.exists != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 29
-          target: default
-          arch: x86_64
-          disable-animations: true
-          script: ./gradlew --no-daemon clean testDebugUnitTest connectedDebugAndroidTest assembleRelease
-
-      - name: Verify unsigned APK exists
-        if: steps.existing.outputs.exists != 'true'
-        run: test -s app/build/outputs/apk/release/app-release-unsigned.apk
-
-      - name: Apply permanent Mobin Apps V1/V2/V3 signature
+      - name: Sign the CI-tested APK with the permanent certificate
         if: steps.existing.outputs.exists != 'true'
         shell: bash
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
-          SIGNED_APK="$RUNNER_TEMP/ARAZO-signed.apk"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           test -x "$APKSIGNER"
+          mkdir -p dist
           "$APKSIGNER" sign \
             --ks "$ANDROID_KEYSTORE_PATH" \
             --ks-key-alias "$ANDROID_KEY_ALIAS" \
@@ -216,13 +190,11 @@ jobs:
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
-            --out "$SIGNED_APK" \
-            "$APK"
-          mkdir -p dist
-          cp "$SIGNED_APK" "dist/ARAZO-${{ steps.version.outputs.version }}.apk"
+            --out "dist/ARAZO-${{ steps.version.outputs.version }}.apk" \
+            "$RUNNER_TEMP/ARAZO-unsigned.apk"
           echo "APK_PATH=dist/ARAZO-${{ steps.version.outputs.version }}.apk" >> "$GITHUB_ENV"
 
-      - name: Verify Mobin Apps certificate and supported signature scheme
+      - name: Verify Mobin Apps certificate and Android 10 V3 signature
         if: steps.existing.outputs.exists != 'true'
         shell: bash
         run: |
@@ -238,7 +210,7 @@ jobs:
           fi
           printf '%s\n' "$VERIFY_OUTPUT"
           if ! grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"; then
-            echo "::error::V3 signature verification failed for the app's Android 10+ range."
+            echo "::error::V3 signature verification failed for Android 10+."
             exit 1
           fi
 
@@ -280,9 +252,6 @@ jobs:
           PACKAGE_LINE="$(grep -m1 '^package: ' <<< "$BADGING" || true)"
           SDK_LINE="$(grep -m1 '^sdkVersion:' <<< "$BADGING" || true)"
           TARGET_SDK_LINE="$(grep -m1 '^targetSdkVersion:' <<< "$BADGING" || true)"
-          echo "APK package metadata: ${PACKAGE_LINE:-missing}"
-          echo "APK minimum SDK metadata: ${SDK_LINE:-missing}"
-          echo "APK target SDK metadata: ${TARGET_SDK_LINE:-missing}"
 
           require_metadata() {
             local expected="$1"
@@ -299,21 +268,20 @@ jobs:
           require_metadata "versionCode='$VERSION_CODE' versionName='$VERSION'" "$PACKAGE_LINE" "version"
           require_metadata "sdkVersion:'29'" "$SDK_LINE" "minimum Android version"
           require_metadata "targetSdkVersion:'35'" "$TARGET_SDK_LINE" "target Android version"
-          echo "Mobin Apps certificate fingerprint and V3 verification for Android API 29+ passed."
 
       - name: Prepare release notes and updater metadata
         if: steps.existing.outputs.exists != 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+          CI_COMMIT: ${{ github.event.workflow_run.head_sha }}
         shell: bash
         run: |
           set -euo pipefail
           VERSION_CODE="$(python3 - "$VERSION" <<'PY'
           import sys
-          parts = [int(value) for value in sys.argv[1].split(".")]
-          if len(parts) != 3 or parts[1] >= 1000 or parts[2] >= 1000:
-              raise SystemExit("VERSION cannot be converted to the app versionCode.")
-          print(parts[0] * 1_000_000 + parts[1] * 1_000 + parts[2])
+          major, minor, patch = (int(value) for value in sys.argv[1].split("."))
+          print(major * 1_000_000 + minor * 1_000 + patch)
           PY
           )"
           PACKAGE_NAME="com.mobinsharifi.arazo"
@@ -350,6 +318,8 @@ jobs:
             echo "Minimum Android: 10 (API 29)"
             echo "SHA-256: $SHA256"
             echo "Signature: Mobin Apps certificate; V3 verified for Android API 29+"
+            echo "CI run: $CI_RUN_ID"
+            echo "CI commit: $CI_COMMIT"
           } > dist/release-notes.md
 
       - name: Create public GitHub Release
@@ -361,13 +331,13 @@ jobs:
           APK_NAME="$(basename "$APK_PATH")"
           gh release create "v$VERSION" \
             "$APK_PATH#$APK_NAME" \
-            --target "$GITHUB_SHA" \
+            --target "${{ github.event.workflow_run.head_sha }}" \
             --title "ARAZO $VERSION" \
             --notes-file dist/release-notes.md \
             --latest
 
       - name: Keep only the latest four published releases
-        if: success()
+        if: steps.existing.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash

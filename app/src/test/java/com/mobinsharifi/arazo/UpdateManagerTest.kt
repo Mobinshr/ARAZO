@@ -25,6 +25,7 @@ class UpdateManagerTest {
     fun versionCodeMatchesGradleSemverFormula() {
         assertEquals(1_000_000L, UpdateManager.versionCodeForSemver("1.0.0"))
         assertEquals(1_001_007L, UpdateManager.versionCodeForSemver("1.1.7"))
+        assertEquals(2_000_000L, UpdateManager.versionCodeForSemver("2.0.0"))
         assertEquals(2_000_003L, UpdateManager.versionCodeForSemver("2.0.3"))
     }
 

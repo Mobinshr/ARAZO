@@ -15,31 +15,39 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MainActivityInstrumentedTest {
     @Test
-    fun launchesPersianRtlChatScreen() {
+    fun launchesBrowserHomeWithAddressBarAndTabControls() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                val content = activity.findViewById<ViewGroup>(android.R.id.content)
-                assertTrue(content.childCount > 0)
-                val screen = content.getChildAt(0)
-                assertEquals(View.LAYOUT_DIRECTION_RTL, screen.layoutDirection)
-                assertNotNull(findText(screen, "سلام، من ARAZO هستم."))
-                assertNotNull(findInput(screen, "پیامت رو اینجا بنویس..."))
+                val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+                assertEquals(View.LAYOUT_DIRECTION_RTL, root.layoutDirection)
+                assertNotNull(activity.findViewById<EditText>(R.id.browser_address))
+                assertNotNull(activity.findViewById<View>(R.id.browser_content))
+                val tabs = activity.findViewById<TextView>(R.id.browser_tabs)
+                assertEquals("1", tabs.text.toString())
+                assertNotNull(findText(root, "دنیای وب، در دسترس تو"))
+                assertNotNull(findText(root, "دسترسی سریع"))
+                assertTrue(root.isShown)
+            }
+        }
+    }
+
+    @Test
+    fun addressBarStartsEmptyOnNewBrowserHome() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val address = activity.findViewById<EditText>(R.id.browser_address)
+                assertEquals("", address.text.toString())
+                assertEquals("جست‌وجو یا نشانی وب را وارد کن", address.hint.toString())
             }
         }
     }
 
     private fun findText(view: View, expected: String): TextView? {
         if (view is TextView && view.text?.toString() == expected) return view
-        if (view is ViewGroup) for (index in 0 until view.childCount) {
-            findText(view.getChildAt(index), expected)?.let { return it }
-        }
-        return null
-    }
-
-    private fun findInput(view: View, expected: String): EditText? {
-        if (view is EditText && view.hint?.toString() == expected) return view
-        if (view is ViewGroup) for (index in 0 until view.childCount) {
-            findInput(view.getChildAt(index), expected)?.let { return it }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findText(view.getChildAt(index), expected)?.let { return it }
+            }
         }
         return null
     }

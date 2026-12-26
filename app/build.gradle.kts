@@ -15,6 +15,10 @@ val appVersionCode = versionParts[0].toLong() * 1_000_000L +
 require(appVersionCode <= Int.MAX_VALUE) { "VERSION is too large for Android versionCode." }
 
 android {
+    buildFeatures {
+        buildConfig = true
+    }
+
     namespace = "com.mobinsharifi.arazo"
     compileSdk = 35
 

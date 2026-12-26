@@ -17,14 +17,14 @@ internal data class AppUpdate(
     val versionCode: Long,
     val notes: String,
     val assetName: String,
-    val assetApiUrl: String,
+    val assetUrl: String,
     val sha256: String
 )
 
 internal class UpdateDownloadCancellation {
     private val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
     private val activeConnection =
-        java.util.concurrent.atomic.AtomicReference<java.net.HttpURLConnection?>(null)
+        java.util.concurrent.atomic.AtomicReference<HttpURLConnection?>(null)
 
     fun reset() {
         activeConnection.set(null)
@@ -38,14 +38,14 @@ internal class UpdateDownloadCancellation {
 
     fun isCancelled(): Boolean = cancelled.get()
 
-    internal fun attach(connection: java.net.HttpURLConnection) {
+    internal fun attach(connection: HttpURLConnection) {
         activeConnection.set(connection)
         if (cancelled.get() && activeConnection.compareAndSet(connection, null)) {
             connection.disconnect()
         }
     }
 
-    internal fun detach(connection: java.net.HttpURLConnection) {
+    internal fun detach(connection: HttpURLConnection) {
         activeConnection.compareAndSet(connection, null)
     }
 }
@@ -53,28 +53,20 @@ internal class UpdateDownloadCancellation {
 internal object UpdateManager {
     private const val RELEASES_API =
         "https://api.github.com/repos/Mobinshr/ARAZO/releases/latest"
-    private const val ASSET_API_PREFIX =
-        "https://api.github.com/repos/Mobinshr/ARAZO/releases/assets/"
     private const val USER_AGENT = "ARAZO-Android-Updater"
     private const val MAX_APK_BYTES = 100L * 1024L * 1024L
     private const val MAX_RELEASE_METADATA_BYTES = 2 * 1024 * 1024
     private const val TOTAL_DOWNLOAD_TIMEOUT_MS = 15 * 60 * 1000L
     private const val IDLE_DOWNLOAD_TIMEOUT_MS = 3 * 60 * 1000
 
-    fun checkForUpdate(context: Context, token: String): AppUpdate? {
-        if (token.isBlank()) {
-            throw IOException("برای دسترسی به انتشار خصوصی، توکن فقط‌خواندنی GitHub را در تنظیمات وارد کن.")
-        }
-
-        val release = JSONObject(readApiText(RELEASES_API, token))
+    fun checkForUpdate(context: Context): AppUpdate? {
+        val release = JSONObject(readApiText(RELEASES_API))
         if (release.optBoolean("draft", false) || release.optBoolean("prerelease", false)) {
             return null
         }
 
         val tagName = release.optString("tag_name")
-        if (!tagName.startsWith("v")) {
-            throw IOException("برچسب نسخهٔ انتشار معتبر نیست.")
-        }
+        if (!tagName.startsWith("v")) throw IOException("برچسب نسخهٔ انتشار معتبر نیست.")
         val version = tagName.removePrefix("v")
         val expectedVersionCode = versionCodeForSemver(version)
         val body = release.optString("body")
@@ -82,9 +74,7 @@ internal object UpdateManager {
         val packageName = capture(body, APP_PACKAGE_PATTERN)
             ?: throw IOException("شناسهٔ برنامه در اطلاعات انتشار پیدا نشد.")
         if (packageName != context.packageName) {
-            throw IOException(
-                "این نصب، نسخهٔ آزمایشی ARAZO است. به‌روزرسان داخلی فقط نسخهٔ اصلی را به‌روزرسانی می‌کند."
-            )
+            throw IOException("این انتشار برای شناسهٔ برنامهٔ دیگری ساخته شده است.")
         }
 
         val publishedVersionCode = capture(body, VERSION_CODE_PATTERN)?.toLongOrNull()
@@ -99,9 +89,7 @@ internal object UpdateManager {
         val installedVersionCode = installed.longVersionCode
         if (!isNewerVersion(version, installedVersion) ||
             publishedVersionCode <= installedVersionCode
-        ) {
-            return null
-        }
+        ) return null
 
         val declaredApkName = capture(body, APK_NAME_PATTERN)
             ?: throw IOException("نام فایل APK در اطلاعات انتشار مشخص نیست.")
@@ -117,14 +105,16 @@ internal object UpdateManager {
             .firstOrNull { it.optString("name") == declaredApkName }
             ?: throw IOException("فایل APK نسخهٔ جدید در انتشار پیدا نشد.")
 
-        val assetApiUrl = asset.optString("url")
-        if (!assetApiUrl.startsWith(ASSET_API_PREFIX, ignoreCase = true)) {
-            throw SecurityException("نشانی دریافت APK از API گیت‌هاب معتبر نیست.")
+        val assetUrl = asset.optString("browser_download_url")
+        val expectedUrl =
+            "https://github.com/Mobinshr/ARAZO/releases/download/v$version/$expectedApkName"
+        if (!assetUrl.equals(expectedUrl, ignoreCase = true)) {
+            throw SecurityException("نشانی دانلود APK با انتشار رسمی ARAZO هماهنگ نیست.")
         }
 
         val assetSize = asset.optLong("size", 0L)
-        if (assetSize < 0 || assetSize > MAX_APK_BYTES) {
-            throw IOException("حجم فایل به‌روزرسانی از حد مجاز بیشتر است.")
+        if (assetSize <= 0L || assetSize > MAX_APK_BYTES) {
+            throw IOException("حجم فایل به‌روزرسانی معتبر نیست.")
         }
 
         val digestFromAsset = asset.optString("digest")
@@ -136,29 +126,25 @@ internal object UpdateManager {
             ?: throw IOException("شناسهٔ SHA-256 فایل APK در انتشار معتبر نیست.")
 
         val notes = extractReleaseNotes(body)
-        if (notes.isBlank()) {
-            throw IOException("بخش تغییرات نسخهٔ جدید در اطلاعات انتشار خالی است.")
-        }
+        if (notes.isBlank()) throw IOException("بخش تغییرات نسخهٔ جدید خالی است.")
 
         return AppUpdate(
             version = version,
             versionCode = publishedVersionCode,
             notes = notes,
             assetName = declaredApkName,
-            assetApiUrl = assetApiUrl,
+            assetUrl = assetUrl,
             sha256 = expectedDigest
         )
     }
 
     fun downloadVerified(
         update: AppUpdate,
-        token: String,
         destination: File,
         onProgress: (Float) -> Unit,
         cancellation: UpdateDownloadCancellation? = null,
         isCancelled: () -> Boolean = { false }
     ): File {
-        require(token.isNotBlank()) { "توکن دسترسی GitHub وارد نشده است." }
         val parent = destination.parentFile
             ?: throw IOException("مسیر ذخیرهٔ فایل به‌روزرسانی معتبر نیست.")
         if (!parent.exists() && !parent.mkdirs()) {
@@ -168,72 +154,70 @@ internal object UpdateManager {
         val partial = File(parent, destination.name + ".partial")
         if (partial.exists()) partial.delete()
 
-        var apiConnection: HttpURLConnection? = null
-        var downloadConnection: HttpURLConnection? = null
+        var activeConnection: HttpURLConnection? = null
         val deadline = SystemClock.elapsedRealtime() + TOTAL_DOWNLOAD_TIMEOUT_MS
 
         try {
-            val initialConnection = (URL(update.assetApiUrl).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 20_000
-                readTimeout = IDLE_DOWNLOAD_TIMEOUT_MS
-                instanceFollowRedirects = false
-                setRequestProperty("User-Agent", USER_AGENT)
-                setRequestProperty("Accept", "application/octet-stream")
-                setRequestProperty("Authorization", "Bearer $token")
-                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-            }
-            apiConnection = initialConnection
-            cancellation?.attach(initialConnection)
+            var nextUrl = URL(update.assetUrl)
+            if (nextUrl.toExternalForm() != update.assetUrl ||
+                !nextUrl.protocol.equals("https", true) ||
+                !nextUrl.host.equals("github.com", true) ||
+                runCatching { nextUrl.toURI().rawUserInfo != null }.getOrDefault(true)
+            ) throw SecurityException("نشانی اولیهٔ دانلود مورد اعتماد نیست.")
 
-            val apiStatus = initialConnection.responseCode
-            val streamConnection: HttpURLConnection = when (apiStatus) {
-                HttpURLConnection.HTTP_OK -> initialConnection
-                HttpURLConnection.HTTP_MOVED_TEMP,
-                HttpURLConnection.HTTP_MOVED_PERM,
-                HttpURLConnection.HTTP_SEE_OTHER,
-                307,
-                308 -> {
-                    val location = initialConnection.getHeaderField("Location")
-                        ?: throw IOException("نشانی امن دانلود APK از گیت‌هاب دریافت نشد.")
-                    val redirect = URL(location)
-                    if (!isTrustedDownloadHost(redirect)) {
-                        throw SecurityException("مسیر تغییرمسیر دانلود APK مورد اعتماد نیست.")
-                    }
-                    initialConnection.disconnect()
-                    apiConnection = null
-                    val redirectConnection = (redirect.openConnection() as HttpURLConnection).apply {
-                        requestMethod = "GET"
-                        connectTimeout = 20_000
-                        readTimeout = IDLE_DOWNLOAD_TIMEOUT_MS
-                        instanceFollowRedirects = false
-                        setRequestProperty("User-Agent", USER_AGENT)
-                        setRequestProperty("Accept", "application/octet-stream")
-                    }
-                    cancellation?.attach(redirectConnection)
-                    redirectConnection
+            var finalConnection: HttpURLConnection? = null
+            var redirects = 0
+            while (redirects <= MAX_REDIRECTS) {
+                val connection = (nextUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 20_000
+                    readTimeout = IDLE_DOWNLOAD_TIMEOUT_MS
+                    instanceFollowRedirects = false
+                    setRequestProperty("User-Agent", USER_AGENT)
+                    setRequestProperty("Accept", "application/vnd.android.package-archive")
                 }
-                401, 403, 404 -> throw IOException(
-                    "دسترسی دریافت APK رد شد؛ اعتبار توکن فقط‌خواندنی GitHub را بررسی کن."
-                )
-                else -> throw IOException("دریافت APK از گیت‌هاب ناموفق بود (HTTP $apiStatus).")
-            }
-            downloadConnection = streamConnection
+                activeConnection = connection
+                cancellation?.attach(connection)
+                val code = connection.responseCode
 
-            val responseCode = streamConnection.responseCode
-            if (responseCode !in 200..299) {
-                throw IOException("دریافت فایل به‌روزرسانی ناموفق بود (HTTP $responseCode).")
+                if (code in 200..299) {
+                    finalConnection = connection
+                    break
+                }
+
+                if (code in REDIRECT_CODES) {
+                    val location = connection.getHeaderField("Location")
+                        ?: throw IOException("نشانی تغییرمسیر دانلود دریافت نشد.")
+                    val redirect = URL(nextUrl, location)
+                    if (!isTrustedDownloadHost(redirect)) {
+                        throw SecurityException("مقصد تغییرمسیر دانلود مورد اعتماد نیست.")
+                    }
+                    cancellation?.detach(connection)
+                    connection.disconnect()
+                    activeConnection = null
+                    nextUrl = redirect
+                    redirects += 1
+                    continue
+                }
+
+                if (code == 403 || code == 404) {
+                    throw IOException("فایل انتشار عمومی در دسترس نیست (HTTP $code).")
+                }
+                throw IOException("دریافت APK از گیت‌هاب ناموفق بود (HTTP $code).")
             }
 
-            val contentLength = streamConnection.contentLengthLong
-            if (contentLength > MAX_APK_BYTES) {
-                throw IOException("حجم فایل به‌روزرسانی از حد مجاز بیشتر است.")
+            val connection = finalConnection
+                ?: throw IOException("تعداد تغییرمسیرهای دانلود از حد مجاز بیشتر شد.")
+
+            val contentLength = connection.contentLengthLong
+            if (contentLength <= 0L || contentLength > MAX_APK_BYTES) {
+                throw IOException("اندازهٔ فایل دانلودی معتبر نیست.")
             }
 
             val digest = MessageDigest.getInstance("SHA-256")
             var received = 0L
             var lastReportedPercent = -1
-            streamConnection.inputStream.use { input ->
+            connection.inputStream.use { input ->
                 FileOutputStream(partial).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
@@ -241,10 +225,10 @@ internal object UpdateManager {
                             throw InterruptedIOException("دانلود توسط کاربر لغو شد.")
                         }
                         val remaining = deadline - SystemClock.elapsedRealtime()
-                        if (remaining <= 0) {
-                            throw SocketTimeoutException("دانلود پس از رسیدن به محدودیت ۱۵ دقیقه متوقف شد.")
+                        if (remaining <= 0L) {
+                            throw SocketTimeoutException("دانلود پس از ۱۵ دقیقه متوقف شد.")
                         }
-                        streamConnection.readTimeout = minOf(
+                        connection.readTimeout = minOf(
                             IDLE_DOWNLOAD_TIMEOUT_MS.toLong(),
                             remaining
                         ).coerceAtLeast(1L).toInt()
@@ -253,31 +237,25 @@ internal object UpdateManager {
                             input.read(buffer)
                         } catch (error: SocketTimeoutException) {
                             if (SystemClock.elapsedRealtime() >= deadline) {
-                                throw SocketTimeoutException(
-                                    "دانلود پس از رسیدن به محدودیت ۱۵ دقیقه متوقف شد."
-                                ).apply { initCause(error) }
+                                throw SocketTimeoutException("مهلت کل دانلود به پایان رسید.")
+                                    .apply { initCause(error) }
                             }
                             throw SocketTimeoutException(
-                                "به مدت ۳ دقیقه داده‌ای دریافت نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کن."
+                                "سه دقیقه داده‌ای دریافت نشد؛ اتصال اینترنت را بررسی کن."
                             ).apply { initCause(error) }
                         }
                         if (count < 0) break
 
                         received += count
-                        if (received > MAX_APK_BYTES ||
-                            (contentLength > 0 && received > contentLength)
-                        ) {
+                        if (received > MAX_APK_BYTES || received > contentLength) {
                             throw IOException("حجم فایل دانلودشده غیرعادی است.")
                         }
                         digest.update(buffer, 0, count)
                         output.write(buffer, 0, count)
-                        if (contentLength > 0) {
-                            val percent = ((received * 100L) / contentLength)
-                                .toInt().coerceIn(0, 100)
-                            if (percent != lastReportedPercent) {
-                                lastReportedPercent = percent
-                                onProgress(percent / 100f)
-                            }
+                        val percent = ((received * 100L) / contentLength).toInt().coerceIn(0, 100)
+                        if (percent != lastReportedPercent) {
+                            lastReportedPercent = percent
+                            onProgress(percent / 100f)
                         }
                     }
                     output.fd.sync()
@@ -285,10 +263,10 @@ internal object UpdateManager {
             }
 
             if (SystemClock.elapsedRealtime() >= deadline) {
-                throw SocketTimeoutException("دانلود پس از رسیدن به محدودیت ۱۵ دقیقه متوقف شد.")
+                throw SocketTimeoutException("دانلود پس از ۱۵ دقیقه متوقف شد.")
             }
-            if (contentLength > 0 && received != contentLength) {
-                throw IOException("دانلود APK کامل نشد؛ حجم دریافتی با اندازهٔ انتشار مطابقت ندارد.")
+            if (received != contentLength) {
+                throw IOException("دانلود APK کامل نشد؛ اندازهٔ فایل با انتشار مطابقت ندارد.")
             }
 
             val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
@@ -308,11 +286,7 @@ internal object UpdateManager {
             partial.delete()
             throw error
         } finally {
-            downloadConnection?.let { connection ->
-                try { connection.disconnect() } catch (_: Exception) { }
-                cancellation?.detach(connection)
-            }
-            apiConnection?.let { connection ->
+            activeConnection?.let { connection ->
                 try { connection.disconnect() } catch (_: Exception) { }
                 cancellation?.detach(connection)
             }
@@ -337,11 +311,8 @@ internal object UpdateManager {
             throw IOException("شمارهٔ نسخه برای محاسبهٔ کد نسخه معتبر نیست.")
         }
         val versionCode = parts[0].toLong() * 1_000_000L +
-            parts[1].toLong() * 1_000L +
-            parts[2].toLong()
-        if (versionCode > Int.MAX_VALUE) {
-            throw IOException("کد نسخه از حد مجاز اندروید بیشتر است.")
-        }
+            parts[1].toLong() * 1_000L + parts[2].toLong()
+        if (versionCode > Int.MAX_VALUE) throw IOException("کد نسخه از حد مجاز اندروید بیشتر است.")
         return versionCode
     }
 
@@ -359,7 +330,7 @@ internal object UpdateManager {
             .trim()
     }
 
-    private fun readApiText(address: String, token: String): String {
+    private fun readApiText(address: String): String {
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15_000
@@ -367,15 +338,12 @@ internal object UpdateManager {
             instanceFollowRedirects = false
             setRequestProperty("User-Agent", USER_AGENT)
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
         }
         try {
             val statusCode = connection.responseCode
-            if (statusCode == 401 || statusCode == 403 || statusCode == 404) {
-                throw IOException(
-                    "دسترسی به Release خصوصی ARAZO برقرار نشد؛ توکن GitHub باید فقط دسترسی Contents: Read-only به مخزن Mobinshr/ARAZO داشته باشد."
-                )
+            if (statusCode == 403 || statusCode == 404) {
+                throw IOException("دریافت اطلاعات انتشار عمومی ARAZO ناموفق بود (HTTP $statusCode).")
             }
             if (statusCode !in 200..299) {
                 throw IOException("بررسی نسخه در گیت‌هاب ناموفق بود (HTTP $statusCode).")
@@ -398,12 +366,12 @@ internal object UpdateManager {
 
     private fun isTrustedDownloadHost(url: URL): Boolean {
         if (!url.protocol.equals("https", ignoreCase = true)) return false
-        return url.host.equals("release-assets.githubusercontent.com", ignoreCase = true) ||
-            url.host.equals("objects.githubusercontent.com", ignoreCase = true) ||
-            url.host.equals("github-cloud.s3.amazonaws.com", ignoreCase = true)
+        if (runCatching { url.toURI().rawUserInfo != null }.getOrDefault(true)) return false
+        return TRUSTED_DOWNLOAD_HOSTS.any { it.equals(url.host, ignoreCase = true) }
     }
 
-    private val SEMVER_REGEX = Regex("""(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)""")
+    private val SEMVER_REGEX =
+        Regex("""(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)""")
     private val SHA256_REGEX = Regex("""[a-f0-9]{64}""")
     private val APP_PACKAGE_PATTERN =
         Regex("""(?im)^\s*(?:[-*]\s*)?(?:\*\*)?Package:(?:\*\*)?\s*(\S+)\s*$""")
@@ -413,4 +381,19 @@ internal object UpdateManager {
         Regex("""(?im)^\s*(?:[-*]\s*)?(?:\*\*)?APK file:(?:\*\*)?\s*(\S+\.apk)\s*$""")
     private val SHA256_PATTERN =
         Regex("""(?im)^\s*(?:[-*]\s*)?(?:\*\*)?SHA-256:(?:\*\*)?\s*([a-f0-9]{64})\s*$""")
+
+    private val TRUSTED_DOWNLOAD_HOSTS = setOf(
+        "github.com",
+        "release-assets.githubusercontent.com",
+        "objects.githubusercontent.com",
+        "github-cloud.s3.amazonaws.com"
+    )
+    private val REDIRECT_CODES = setOf(
+        HttpURLConnection.HTTP_MOVED_PERM,
+        HttpURLConnection.HTTP_MOVED_TEMP,
+        HttpURLConnection.HTTP_SEE_OTHER,
+        307,
+        308
+    )
+    private const val MAX_REDIRECTS = 3
 }

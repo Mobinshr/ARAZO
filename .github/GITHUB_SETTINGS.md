@@ -1,15 +1,13 @@
 # تنظیمات مخزن عمومی ARAZO
 
-این مخزن عمومی است. تنظیمات زیر را در GitHub بررسی و در صورت امکان اعمال کنید.
-
-## شاخهٔ اصلی
+## شاخهٔ main
 
 در Settings → Rules → Rulesets یک Branch ruleset برای main تنظیم کنید:
 
 - نام: Protect main
 - هدف: شاخهٔ main
 - Require a pull request before merging: روشن
-- Require status checks to pass: روشن؛ Android CI / Build and test Android app را انتخاب کنید.
+- Require status checks to pass: روشن؛ Android CI / Build, test and package unsigned release APK را انتخاب کنید.
 - Block force pushes: روشن
 - Restrict deletions: روشن
 - Require approvals: برای مخزن تک‌نفره می‌تواند خاموش بماند.
@@ -23,31 +21,30 @@
 
 - Default workflow permissions را روی Read repository contents نگه دارید.
 - گزینهٔ Allow GitHub Actions to create and approve pull requests لازم نیست.
-- گردش‌کار CI فقط به مجوز خواندن محتوا نیاز دارد.
-- مجوز contents: write فقط در گردش‌کار انتشار و برای ساخت GitHub Release استفاده شود.
-- Secretهای امضا هرگز در workflow مربوط به pull_request در دسترس نباشند.
+- Android CI فقط به contents: read نیاز دارد.
+- Android Release به actions: read برای دریافت artifact همان CI و contents: write برای ساخت Release عمومی نیاز دارد.
+- Secretهای امضا فقط در Android Release روی push موفق به main خوانده می‌شوند.
+- هیچ workflow مربوط به pull_request نباید به Signing Bundle دسترسی داشته باشد.
 
 ## امنیت مخزن عمومی
 
 در Settings → Security:
 
-- Dependabot alerts را در صورت ارائه فعال کنید.
-- Dependabot security updates را در صورت ارائه فعال کنید.
-- Secret scanning و Push protection را در صورت پشتیبانی برای مخزن فعال کنید.
-- Private vulnerability reporting را فعال کنید تا گزارش آسیب‌پذیری در Issue عمومی منتشر نشود.
+- Dependabot alerts و Dependabot security updates را در صورت ارائه فعال کنید.
+- Secret scanning و Push protection را در صورت پشتیبانی فعال کنید.
+- Private vulnerability reporting را فعال کنید.
 - در صورت امکان، Code scanning را نیز برای شاخهٔ اصلی فعال کنید.
 
-عمومی‌بودن مخزن به این معنی است که تمام فایل‌ها، شاخه‌ها، تگ‌ها، Commitها و Releaseهای عمومی قابل مشاهده‌اند. پیش از انتشار هر تغییر، تاریخچه و فایل‌های جدید را از نظر Secret بررسی کنید. اگر قبلاً کلیدی در Git Commit شده باشد، حذف فایل از آخرین نسخه کافی نیست؛ کلید باید باطل و در صورت لزوم تاریخچه پاک‌سازی شود.
+عمومی‌بودن مخزن به این معنی است که همهٔ فایل‌ها، شاخه‌ها، تگ‌ها، Commitها و Releaseهای عمومی قابل مشاهده‌اند. اگر کلیدی قبلاً در تاریخچهٔ Git ثبت شده باشد، حذف فایل از آخرین نسخه کافی نیست؛ کلید باید باطل و تاریخچه در صورت لزوم پاک‌سازی شود.
 
-## Secretهای انتشار
+## Secret امضا
 
 Signing Bundle مشترک Mobin Apps فقط در Settings → Secrets and variables → Actions با نام MOBIN_APPS_SIGNING_BUNDLE نگهداری شود. مقدار آن نباید در فایل‌های مخزن، Issue، PR یا لاگ چاپ شود.
 
-برای نسخه‌های مرورگر، به‌روزرسانی داخلی باید از GitHub Releases عمومی استفاده کند و برای دریافت Release عمومی از کاربر PAT درخواست نکند. کد فعلی نسخهٔ 1.1.2 هنوز متعلق به نسل قبلی برنامه است و این تغییر باید همراه بازطراحی برنامه اعمال شود.
+## انتشار عمومی
 
-## انتشار
-
-- Releaseها در مخزن عمومی قابل مشاهده و دانلود خواهند بود.
-- نام گردش‌کار انتشار باید با انتشار عمومی سازگار باشد.
-- فقط چهار Release پایدار اخیر نگهداری شوند.
-- قبل از انتشار نسخهٔ مرورگر، CI باید تست‌های WebView و Android 10 را اجرا کند.
+- Releaseها در مخزن عمومی قابل مشاهده و دانلود هستند.
+- Android Release فقط پس از تکمیل موفق Android CI برای push به main اجرا می‌شود.
+- Android Release همان artifact و همان commit تست‌شده را دریافت می‌کند و تست/ساخت Gradle را تکرار نمی‌کند.
+- هر Release دقیقاً یک APK امضاشده دارد.
+- فقط چهار Release پایدار اخیر نگهداری می‌شوند.
