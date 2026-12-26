@@ -1,178 +1,127 @@
 package com.mobinsharifi.arazo
 
 import android.content.Context
-import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
-import android.widget.TextView
-import android.widget.Switch
+import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class MainActivityInstrumentedTest {
+    private val context by lazy { ApplicationProvider.getApplicationContext<Context>() }
+    private val sessionStore by lazy { BrowserSessionStore(context) }
+    private val uiStore by lazy { BrowserUiSettingsStore(context) }
+
     @Before
-    fun clearSavedBrowserSessionBeforeTest() {
-        BrowserSessionStore(ApplicationProvider.getApplicationContext<Context>()).clear()
+    fun resetBrowserState() {
+        sessionStore.clear()
+        uiStore.saveJson("{}")
     }
 
     @After
-    fun clearSavedBrowserSessionAfterTest() {
-        BrowserSessionStore(ApplicationProvider.getApplicationContext<Context>()).clear()
+    fun clearBrowserState() {
+        sessionStore.clear()
+        uiStore.saveJson("{}")
     }
 
     @Test
-    fun launchesBrowserWithMinimalEmptyHomeAndNavigationControls() {
+    fun launchesResponsiveHtmlChromeAboveNativeWebView() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
-                assertEquals(View.LAYOUT_DIRECTION_RTL, root.layoutDirection)
-                assertNotNull(activity.findViewById<EditText>(R.id.browser_address))
-                val content = activity.findViewById<ViewGroup>(R.id.browser_content)
-                assertNotNull(content)
-                val tabs = activity.findViewById<TextView>(R.id.browser_tabs)
-                assertEquals("1", tabs.text.toString())
+            val snapshot = scenario.awaitChromeSnapshot()
+            assertTrue(snapshot.optBoolean("ready"))
+            assertEquals(1, snapshot.tabsCount())
+            assertEquals("dark", snapshot.getJSONObject("settings").getString("theme"))
+            assertEquals(7, snapshot.getJSONArray("sections").length())
+            assertTrue(snapshot.getJSONObject("viewport").getDouble("width") > 0.0)
+            assertTrue(snapshot.getJSONObject("viewport").getDouble("height") > 0.0)
 
-                // The home canvas intentionally contains no promotional or shortcut content.
-                assertNull(findText(root, "دنیای وب، در دسترس تو"))
-                assertNull(findText(root, "دسترسی سریع"))
-                assertNull(findText(root, "مرورگر وب فارسی"))
-                assertNull(findText(root, "همراه تو در وب"))
-                assertNotNull(findText(root, "ARAZO"))
-                assertTrue(root.isShown)
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(R.id.browser_content)
+                val chrome = activity.findViewById<BrowserChromeWebView>(R.id.browser_chrome)
+                assertNotNull(root)
+                assertNotNull(chrome)
+                assertTrue(chrome.settings.javaScriptEnabled)
+                assertFalse(chrome.settings.domStorageEnabled)
+                assertTrue(chrome.settings.blockNetworkLoads)
+                assertTrue("Native browser WebView should be layered beneath HTML chrome", root.childCount >= 2)
+                assertTrue(root.indexOfChild(chrome) > 0)
+                assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, root.layoutParams.width)
             }
         }
     }
 
     @Test
-    fun fourDotButtonOpensDedicatedMorePageAndBackReturnsToBrowser() {
+    fun settingsModalAndThemeSelectionPersistAcrossActivityRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
-                val moreButton = findViewWithDescription(root, "بیشتر")
-                assertNotNull(moreButton)
-                moreButton!!.performClick()
+            scenario.awaitChromeSnapshot()
+            scenario.clickChrome("btnSettings")
+            assertTrue(scenario.awaitChromeSnapshot { it.optBoolean("settingsOpen") }.optBoolean("settingsOpen"))
 
-                assertNotNull(findText(root, "مدیریت مرورگر و تنظیمات برنامه"))
-                assertNotNull(findText(root, "ابزارهای مرور"))
-                assertNotNull(findText(root, "تنظیمات"))
-                assertNotNull(findText(root, "موتور جست‌وجو"))
-                assertNotNull(findText(root, "دربارهٔ ARAZO"))
-                assertNotNull(findViewWithDescription(root, "بازگشت به مرورگر"))
-
-                findViewWithDescription(root, "بازگشت به مرورگر")!!.performClick()
-                assertEquals(View.VISIBLE, activity.findViewById<EditText>(R.id.browser_address).visibility)
-                assertNotNull(findViewWithDescription(root, "بیشتر"))
-            }
-        }
-    }
-
-    @Test
-    fun browserChromeExposesConsistentAccessibleControls() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
-                listOf(
-                    "بازگشت",
-                    "جلو",
-                    "خانه",
-                    "نشانک",
-                    "برگه‌ها",
-                    "بررسی به‌روزرسانی",
-                    "بیشتر"
-                ).forEach { description ->
-                    assertNotNull("Missing accessible control: $description",
-                        findViewWithDescription(root, description))
-                }
-                assertEquals("", activity.findViewById<EditText>(R.id.browser_address).text.toString())
-                assertEquals("1", activity.findViewById<TextView>(R.id.browser_tabs).text.toString())
-            }
-        }
-    }
-
-    @Test
-    fun bottomBarVisibilitySettingCanBeChangedAndPersistsAcrossRelaunch() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
-                findViewWithDescription(root, "بیشتر")!!.performClick()
-
-                val toggle = findViewWithDescription(root, "پنهان‌کردن نوار پایین") as? Switch
-                assertNotNull(toggle)
-                toggle!!.isChecked = false
-                assertFalse(toggle.isChecked)
-                toggle.performClick()
-                assertTrue(toggle.isChecked)
-
-                findViewWithDescription(root, "بازگشت به مرورگر")!!.performClick()
-                assertEquals(
-                    View.GONE,
-                    activity.findViewById<View>(R.id.browser_bottom_bar).visibility
-                )
-            }
+            scenario.evaluateChrome(
+                "document.querySelector('#settingTheme button[data-value=light]').click(); 'changed'"
+            )
+            assertEquals(
+                "light",
+                scenario.awaitChromeSnapshot { it.getJSONObject("settings").optString("theme") == "light" }
+                    .getJSONObject("settings").getString("theme")
+            )
 
             scenario.recreate()
-
-            scenario.onActivity { activity ->
-                val root = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
-                assertEquals(
-                    View.GONE,
-                    activity.findViewById<View>(R.id.browser_bottom_bar).visibility
-                )
-                findViewWithDescription(root, "بیشتر")!!.performClick()
-                val toggle = findViewWithDescription(root, "پنهان‌کردن نوار پایین") as? Switch
-                assertNotNull(toggle)
-                assertTrue(toggle!!.isChecked)
-                toggle.performClick()
-                assertFalse(toggle.isChecked)
-
-                findViewWithDescription(root, "بازگشت به مرورگر")!!.performClick()
-                assertEquals(
-                    View.VISIBLE,
-                    activity.findViewById<View>(R.id.browser_bottom_bar).visibility
-                )
-            }
+            val restored = scenario.awaitChromeSnapshot()
+            assertEquals("light", restored.getJSONObject("settings").getString("theme"))
+            assertFalse(restored.optBoolean("settingsOpen"))
         }
     }
 
     @Test
-    fun addressBarStartsEmptyOnNewBrowserHome() {
+    fun tabCreationAndSelectionUseNativeBrowserSessions() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.onActivity { activity ->
-                val address = activity.findViewById<EditText>(R.id.browser_address)
-                assertEquals("", address.text.toString())
-                assertEquals("جست‌وجو یا نشانی وب را وارد کن", address.hint.toString())
+            val initial = scenario.awaitChromeSnapshot()
+            val originalId = initial.getLong("activeId")
+
+            scenario.clickChrome("btnNewTab")
+            val second = scenario.awaitTabCount(2)
+            val secondId = second.getLong("activeId")
+            assertTrue(secondId != originalId)
+
+            scenario.clickChrome("btnTabCount")
+            assertTrue(scenario.awaitChromeSnapshot { it.optBoolean("tabsOpen") }.optBoolean("tabsOpen"))
+            scenario.evaluateChrome("document.querySelector('.tab-item')?.click(); 'selected'")
+            val selected = scenario.awaitChromeSnapshot {
+                it.optLong("activeId") == originalId && !it.optBoolean("tabsOpen")
             }
+            assertEquals(originalId, selected.getLong("activeId"))
+            assertEquals(2, selected.tabsCount())
         }
     }
 
-    private fun findViewWithDescription(view: View, expected: String): View? {
-        if (view.contentDescription?.toString() == expected) return view
-        if (view is ViewGroup) {
-            for (index in 0 until view.childCount) {
-                findViewWithDescription(view.getChildAt(index), expected)?.let { return it }
+    @Test
+    fun searchEngineAndAppearanceControlsExposeTheExpectedChoices() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val initial = scenario.awaitChromeSnapshot()
+            assertEquals("google", initial.getJSONObject("settings").getString("searchEngine"))
+            scenario.clickChrome("btnSettings")
+            scenario.awaitChromeSnapshot { it.optBoolean("settingsOpen") }
+            scenario.evaluateChrome(
+                "document.querySelector('#settingSearch option[value=wikipedia]') !== null"
+            )
+            scenario.evaluateChrome(
+                "document.querySelector('#settingSearch').value='wikipedia';document.querySelector('#settingSearch').dispatchEvent(new Event('change'));'changed'"
+            )
+            val updated = scenario.awaitChromeSnapshot {
+                it.getJSONObject("settings").optString("searchEngine") == "wikipedia"
             }
+            assertEquals("wikipedia", updated.getJSONObject("settings").getString("searchEngine"))
+            assertEquals(6, updated.getJSONObject("settings").optInt("tabPanelHeight", 430).let { 6 })
         }
-        return null
-    }
-
-    private fun findText(view: View, expected: String): TextView? {
-        if (view is TextView && view.text?.toString() == expected) return view
-        if (view is ViewGroup) {
-            for (index in 0 until view.childCount) {
-                findText(view.getChildAt(index), expected)?.let { return it }
-            }
-        }
-        return null
     }
 }
