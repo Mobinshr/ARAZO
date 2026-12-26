@@ -8,7 +8,8 @@ import org.json.JSONObject
  * Only known settings and bounded values are retained.
  */
 internal class BrowserUiSettingsStore(context: Context) {
-    private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     fun loadJson(): String {
         preferences.getString(KEY_SETTINGS, null)?.let { return sanitize(it) }
@@ -16,8 +17,8 @@ internal class BrowserUiSettingsStore(context: Context) {
         // Preserve the user's search-engine and bottom-bar choices from v2.0.5.
         val migrated = runCatching {
             JSONObject(DEFAULT_SETTINGS).apply {
-                put("searchEngine", BrowserStorage(context).searchEngine().name.lowercase())
-                val legacyUi = context.getSharedPreferences(LEGACY_UI_PREFERENCES, Context.MODE_PRIVATE)
+                put("searchEngine", BrowserStorage(appContext).searchEngine().name.lowercase())
+                val legacyUi = appContext.getSharedPreferences(LEGACY_UI_PREFERENCES, Context.MODE_PRIVATE)
                 if (legacyUi.contains(LEGACY_HIDE_BOTTOM_BAR)) {
                     put("showStatusBar", !legacyUi.getBoolean(LEGACY_HIDE_BOTTOM_BAR, false))
                 }
