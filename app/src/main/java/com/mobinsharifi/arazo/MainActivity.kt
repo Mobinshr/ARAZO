@@ -45,6 +45,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
@@ -268,6 +269,7 @@ class MainActivity : Activity() {
             background = rounded(panelRaised, 11, border)
         }
         bottomBar.addView(navigationItem(tabCountView, "برگه‌ها") { showTabsDialog() }, equalBottomLayout())
+        bottomBar.id = R.id.browser_bottom_bar
         root.addView(bottomBar, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(68)
         ).apply {
@@ -276,6 +278,7 @@ class MainActivity : Activity() {
             topMargin = dp(4)
             bottomMargin = dp(8)
         })
+        bottomBar.visibility = if (isBottomBarHidden()) View.GONE else View.VISIBLE
 
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
@@ -938,6 +941,13 @@ class MainActivity : Activity() {
         addMoreOption(page, "search", "موتور جست‌وجو", "انتخاب موتور پیش‌فرض جست‌وجو") {
             chooseSearchEngine()
         }
+        addMoreToggle(
+            page,
+            "settings",
+            "پنهان‌کردن نوار پایین",
+            "برای فضای بیشتر هنگام مرور",
+            isBottomBarHidden()
+        ) { hidden -> setBottomBarHidden(hidden) }
         addMoreOption(page, "clear", "پاک‌کردن داده‌های مرور", "پاک‌سازی تاریخچه، کوکی‌ها و حافظهٔ موقت") {
             confirmClearBrowsingData()
         }
@@ -969,7 +979,7 @@ class MainActivity : Activity() {
         isMorePageVisible = false
         brandRow.visibility = View.VISIBLE
         addressRow.visibility = View.VISIBLE
-        bottomBar.visibility = View.VISIBLE
+        bottomBar.visibility = if (isBottomBarHidden()) View.GONE else View.VISIBLE
         renderCurrentTab()
     }
 
@@ -1032,6 +1042,82 @@ class MainActivity : Activity() {
         container.addView(item, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(9) })
+    }
+
+    private fun addMoreToggle(
+        container: LinearLayout,
+        icon: String,
+        title: String,
+        description: String,
+        checked: Boolean,
+        onChanged: (Boolean) -> Unit
+    ) {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(13), dp(11), dp(13), dp(11))
+            background = rippleBackground(rounded(panel, 17, border))
+            isClickable = true
+            isFocusable = true
+        }
+        item.addView(BrowserIconView(icon, accentBright, 20f), LinearLayout.LayoutParams(
+            dp(45), dp(45)
+        ))
+        val copy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(12), 0, dp(4), 0)
+        }
+        copy.addView(TextView(this).apply {
+            text = title
+            textSize = 13f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setTextColor(textColor)
+            maxLines = 1
+        })
+        copy.addView(TextView(this).apply {
+            text = description
+            textSize = 10f
+            setTextColor(mutedText)
+            setPadding(0, dp(4), 0, 0)
+            maxLines = 2
+        })
+        item.addView(copy, LinearLayout.LayoutParams(0, dp(46), 1f))
+        val toggle = Switch(this).apply {
+            contentDescription = title
+            showText = false
+            isChecked = checked
+            thumbTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(accentBright, softText)
+            )
+            trackTintList = ColorStateList(
+                arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                intArrayOf(Color.argb(150, 139, 122, 255), Color.rgb(57, 67, 88))
+            )
+            setOnCheckedChangeListener { _, value -> onChanged(value) }
+        }
+        item.addView(toggle, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)
+        ))
+        item.setOnClickListener { toggle.isChecked = !toggle.isChecked }
+        container.addView(item, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(9) })
+    }
+
+    private fun isBottomBarHidden(): Boolean =
+        getSharedPreferences(UI_PREFS, MODE_PRIVATE)
+            .getBoolean(HIDE_BOTTOM_BAR, false)
+
+    private fun setBottomBarHidden(hidden: Boolean) {
+        getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit()
+            .putBoolean(HIDE_BOTTOM_BAR, hidden)
+            .apply()
+        bottomBar.visibility = if (hidden || isMorePageVisible) View.GONE else View.VISIBLE
+        toast(if (hidden) "نوار پایین پس از بازگشت پنهان می‌شود." else "نوار پایین نمایش داده می‌شود.")
     }
 
     private fun toggleDesktopMode() {
@@ -1811,6 +1897,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val UI_PREFS = "arazo_ui_preferences"
+        private const val HIDE_BOTTOM_BAR = "hide_bottom_bar"
         private const val UPDATE_PREFS = "arazo_update_state"
         private const val LAST_UPDATE_CHECK = "last_update_check"
         private const val DEFERRED_UPDATE_VERSION = "deferred_update_version"

@@ -3,4 +3,5 @@
     <item name="browser_address" type="id" />
     <item name="browser_content" type="id" />
     <item name="browser_tabs" type="id" />
+    <item name="browser_bottom_bar" type="id" />
 </resources>
