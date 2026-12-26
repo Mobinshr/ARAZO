@@ -62,6 +62,9 @@ class MainActivity : Activity() {
 
     private lateinit var storage: BrowserStorage
     private lateinit var root: LinearLayout
+    private lateinit var brandRow: LinearLayout
+    private lateinit var addressRow: LinearLayout
+    private lateinit var bottomBar: LinearLayout
     private lateinit var contentFrame: FrameLayout
     private lateinit var addressInput: EditText
     private lateinit var progressBar: ProgressBar
@@ -71,6 +74,7 @@ class MainActivity : Activity() {
     private val tabs = mutableListOf<BrowserTab>()
     private var currentTabId = -1L
     private var nextTabId = 1L
+    private var isMorePageVisible = false
     private var updateBusy = false
     private var updateProgressDialog: AlertDialog? = null
     private var updateProgressBar: ProgressBar? = null
@@ -143,7 +147,7 @@ class MainActivity : Activity() {
             insets
         }
 
-        val brandRow = LinearLayout(this).apply {
+        brandRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
@@ -169,17 +173,12 @@ class MainActivity : Activity() {
             textSize = 20f
             background = rounded(panelRaised, 14, border)
         }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(7) })
-        brandRow.addView(actionText("⋮", "منوی مرورگر") {
-            showBrowserMenu()
-        }.apply {
-            textSize = 21f
-            background = rounded(panelRaised, 14, border)
-        }, LinearLayout.LayoutParams(dp(40), dp(40)))
+        brandRow.addView(fourDotButton(), LinearLayout.LayoutParams(dp(40), dp(40)))
         root.addView(brandRow, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(58)
         ))
 
-        val addressRow = LinearLayout(this).apply {
+        addressRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
@@ -234,7 +233,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
-        val bottomBar = LinearLayout(this).apply {
+        bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             layoutDirection = View.LAYOUT_DIRECTION_LTR
@@ -478,6 +477,10 @@ class MainActivity : Activity() {
     }
 
     private fun renderCurrentTab() {
+        if (isMorePageVisible) {
+            showMorePage()
+            return
+        }
         val tab = currentTab() ?: return
         contentFrame.removeAllViews()
         if (tab.isHome) {
@@ -667,29 +670,248 @@ class MainActivity : Activity() {
 
     private var entryDialog: AlertDialog? = null
 
-    private fun showBrowserMenu() {
-        val options = arrayOf(
-            "تب جدید",
-            "نشانک‌ها",
-            "تاریخچه",
-            "نمایش دسکتاپ",
-            "بارگذاری مجدد",
-            "تنظیمات",
-            "بررسی به‌روزرسانی",
-            "دربارهٔ ARAZO"
-        )
-        AlertDialog.Builder(this).setItems(options) { _, which ->
-            when (which) {
-                0 -> createTab(showHome = true)
-                1 -> showEntries(storage.bookmarks(), "نشانک‌ها", true)
-                2 -> showEntries(storage.history(), "تاریخچه", false)
-                3 -> toggleDesktopMode()
-                4 -> currentTab()?.let { if (!it.isHome) it.webView.reload() else showHome() }
-                5 -> showSettingsDialog()
-                6 -> checkForUpdates(showFeedback = true)
-                7 -> showAboutDialog()
+    private fun fourDotButton(): View {
+        val grid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = rounded(panelRaised, 14, border)
+            contentDescription = "بیشتر"
+            isClickable = true
+            isFocusable = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            setOnClickListener { showMorePage() }
+        }
+        repeat(2) {
+            val dotRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                layoutDirection = View.LAYOUT_DIRECTION_LTR
             }
-        }.show()
+            repeat(2) {
+                dotRow.addView(TextView(this).apply {
+                    text = "●"
+                    textSize = 7.5f
+                    gravity = Gravity.CENTER
+                    setTextColor(accentBright)
+                    isClickable = false
+                    isFocusable = false
+                }, LinearLayout.LayoutParams(dp(10), dp(10)))
+            }
+            grid.addView(dotRow, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, dp(10)
+            ).apply {
+                if (dotRow.parent != null) topMargin = dp(1)
+            })
+        }
+        return grid
+    }
+
+    private fun showMorePage() {
+        isMorePageVisible = true
+        brandRow.visibility = View.GONE
+        addressRow.visibility = View.GONE
+        bottomBar.visibility = View.GONE
+        contentFrame.removeAllViews()
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            setBackgroundColor(background)
+        }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(17), dp(16), dp(17), dp(26))
+        }
+
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        topBar.addView(actionText("‹", "بازگشت به مرورگر") {
+            closeMorePage()
+        }.apply {
+            textSize = 29f
+            background = rounded(panelRaised, 14, border)
+        }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(12), 0, 0, 0)
+        }
+        heading.addView(TextView(this).apply {
+            text = "بیشتر"
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(textColor)
+        })
+        heading.addView(TextView(this).apply {
+            text = "مدیریت مرورگر و تنظیمات برنامه"
+            textSize = 10.5f
+            setTextColor(mutedText)
+            setPadding(0, dp(2), 0, 0)
+        })
+        topBar.addView(heading, LinearLayout.LayoutParams(0, dp(48), 1f))
+        page.addView(topBar, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+        ))
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(19), dp(18), dp(19), dp(18))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(69, 57, 160), Color.rgb(38, 45, 99), panel)
+            ).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.rgb(75, 78, 145))
+            }
+            elevation = dp(2).toFloat()
+        }
+        hero.addView(TextView(this).apply {
+            text = "ARAZO  ·  مرکز ابزارها"
+            textSize = 10f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(220, 216, 255))
+        })
+        hero.addView(TextView(this).apply {
+            text = "همه‌چیز در یک جا"
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(7), 0, dp(4))
+        })
+        hero.addView(TextView(this).apply {
+            text = "از این صفحه می‌توانی ابزارهای مرور، تنظیمات و اطلاعات برنامه را مدیریت کنی."
+            textSize = 11f
+            setTextColor(Color.rgb(204, 207, 238))
+            setLineSpacing(dp(2).toFloat(), 1f)
+        })
+        page.addView(hero, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(17) })
+
+        page.addView(moreSectionTitle("ابزارهای مرور"))
+        addMoreOption(page, "＋", "تب جدید", "باز کردن یک صفحهٔ تازه") {
+            createTab(showHome = true)
+        }
+        addMoreOption(page, "☆", "نشانک‌ها", "مشاهده و مدیریت صفحه‌های ذخیره‌شده") {
+            showEntries(storage.bookmarks(), "نشانک‌ها", true)
+        }
+        addMoreOption(page, "◷", "تاریخچه", "مشاهدهٔ صفحه‌هایی که باز کرده‌ای") {
+            showEntries(storage.history(), "تاریخچه", false)
+        }
+        addMoreOption(page, "▣", "نمایش دسکتاپ", "درخواست نسخهٔ دسکتاپ وب‌سایت فعلی") {
+            toggleDesktopMode()
+        }
+        addMoreOption(page, "↻", "بارگذاری مجدد", "تازه‌سازی صفحهٔ باز") {
+            currentTab()?.let { if (!it.isHome) it.webView.reload() else toast("صفحه‌ای برای تازه‌سازی باز نیست.") }
+        }
+
+        page.addView(moreSectionTitle("تنظیمات"))
+        addMoreOption(page, "⌕", "موتور جست‌وجو", "انتخاب موتور پیش‌فرض جست‌وجو") {
+            chooseSearchEngine()
+        }
+        addMoreOption(page, "⌫", "پاک‌کردن داده‌های مرور", "پاک‌سازی تاریخچه، کوکی‌ها و حافظهٔ موقت") {
+            confirmClearBrowsingData()
+        }
+
+        page.addView(moreSectionTitle("درباره و به‌روزرسانی"))
+        addMoreOption(page, "↑", "بررسی به‌روزرسانی", "بررسی نسخهٔ تازهٔ ARAZO") {
+            checkForUpdates(showFeedback = true, force = true)
+        }
+        addMoreOption(page, "ⓘ", "دربارهٔ ARAZO", "نسخه، شناسه و اطلاعات برنامه") {
+            showAboutDialog()
+        }
+
+        scroll.addView(page)
+        contentFrame.addView(scroll, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+    }
+
+    private fun closeMorePage() {
+        if (!isMorePageVisible) return
+        isMorePageVisible = false
+        brandRow.visibility = View.VISIBLE
+        addressRow.visibility = View.VISIBLE
+        bottomBar.visibility = View.VISIBLE
+        renderCurrentTab()
+    }
+
+    private fun moreSectionTitle(value: String): TextView = TextView(this).apply {
+        text = value
+        textSize = 13f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+        setTextColor(softText)
+        setPadding(dp(3), dp(23), dp(3), dp(10))
+    }
+
+    private fun addMoreOption(
+        container: LinearLayout,
+        symbol: String,
+        title: String,
+        description: String,
+        action: () -> Unit
+    ) {
+        val item = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = rounded(panel, 16, border)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                closeMorePage()
+                action()
+            }
+        }
+        item.addView(TextView(this).apply {
+            text = symbol
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(accentBright)
+            background = rounded(panelRaised, 12, border)
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        val copy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(11), 0, dp(3), 0)
+        }
+        copy.addView(TextView(this).apply {
+            text = title
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(textColor)
+            maxLines = 1
+        })
+        copy.addView(TextView(this).apply {
+            text = description
+            textSize = 9.5f
+            setTextColor(mutedText)
+            setPadding(0, dp(3), 0, 0)
+            maxLines = 2
+        })
+        item.addView(copy, LinearLayout.LayoutParams(0, dp(44), 1f))
+        item.addView(TextView(this).apply {
+            text = "‹"
+            textSize = 21f
+            gravity = Gravity.CENTER
+            setTextColor(mutedText)
+        }, LinearLayout.LayoutParams(dp(22), dp(42)))
+        container.addView(item, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(8) })
     }
 
     private fun toggleDesktopMode() {
@@ -819,55 +1041,138 @@ class MainActivity : Activity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(20), dp(8), dp(20), dp(6))
+            setPadding(dp(18), dp(8), dp(18), dp(8))
         }
-        content.addView(TextView(this).apply {
-            text = "نسخهٔ نصب‌شده: " + BuildConfig.VERSION_NAME
-            textSize = 12f
-            setTextColor(mutedText)
-        })
-        content.addView(TextView(this).apply {
-            text = "نسخهٔ جدید: " + update.version
-            textSize = 17f
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(70, 58, 160), Color.rgb(39, 48, 105), panel)
+            ).apply {
+                cornerRadius = dp(21).toFloat()
+                setStroke(dp(1), Color.rgb(77, 80, 148))
+            }
+        }
+        hero.addView(TextView(this).apply {
+            text = "نسخهٔ تازه آماده است"
+            textSize = 10.5f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(accentBright)
-            setPadding(0, dp(6), 0, dp(12))
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(226, 222, 255))
+            background = rounded(Color.argb(42, 255, 255, 255), 20)
+            setPadding(dp(11), dp(5), dp(11), dp(5))
         })
+        hero.addView(TextView(this).apply {
+            text = "به ARAZO جدید سلام کن"
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(10), 0, dp(4))
+        })
+        hero.addView(TextView(this).apply {
+            text = "نسخهٔ " + update.version + " برای نصب در دسترس است."
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(204, 208, 239))
+        })
+        content.addView(hero, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+
+        val versions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            setPadding(0, dp(13), 0, dp(12))
+        }
+        fun versionCard(label: String, version: String, highlighted: Boolean): View =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                layoutDirection = View.LAYOUT_DIRECTION_RTL
+                setPadding(dp(7), dp(10), dp(7), dp(10))
+                background = rounded(
+                    if (highlighted) Color.rgb(39, 49, 84) else panel,
+                    14,
+                    if (highlighted) accent else border
+                )
+                addView(TextView(this@MainActivity).apply {
+                    text = label
+                    textSize = 9f
+                    setTextColor(mutedText)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = version
+                    textSize = 15f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(if (highlighted) accentBright else textColor)
+                    setPadding(0, dp(4), 0, 0)
+                })
+            }
+        versions.addView(versionCard("نسخهٔ فعلی", BuildConfig.VERSION_NAME, false),
+            LinearLayout.LayoutParams(0, dp(62), 1f).apply { rightMargin = dp(5) })
+        versions.addView(versionCard("نسخهٔ جدید", update.version, true),
+            LinearLayout.LayoutParams(0, dp(62), 1f).apply { leftMargin = dp(5) })
+        content.addView(versions)
+
         content.addView(TextView(this).apply {
             text = "تغییرات این نسخه"
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(softText)
-            setPadding(0, 0, 0, dp(6))
+            setPadding(dp(2), 0, dp(2), dp(8))
         })
+        val notesCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(panel, 15, border)
+            setPadding(dp(13), dp(11), dp(13), dp(11))
+        }
         val notes = ScrollView(this).apply {
+            overScrollMode = View.OVER_SCROLL_NEVER
             addView(TextView(this@MainActivity).apply {
-                text = update.notes
-                textSize = 13f
+                text = update.notes.ifBlank { "بهبودهای عملکرد و پایداری برنامه." }
+                textSize = 12f
                 setTextColor(textColor)
                 textDirection = View.TEXT_DIRECTION_FIRST_STRONG
                 gravity = Gravity.RIGHT
                 setLineSpacing(dp(3).toFloat(), 1f)
             })
         }
-        content.addView(notes, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(190)
+        notesCard.addView(notes, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(125)
         ))
+        content.addView(notesCard)
+
         val alert = AlertDialog.Builder(this)
-            .setTitle("به‌روزرسانی ARAZO")
             .setView(content)
             .setPositiveButton("دانلود و نصب", null)
             .setNegativeButton("بعداً", null)
             .create()
         alert.setOnShowListener {
-            alert.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                alert.dismiss()
-                downloadAndInstallUpdate(update)
+            alert.window?.setBackgroundDrawable(rounded(panel, 25, border))
+            alert.window?.setLayout(
+                (resources.displayMetrics.widthPixels - dp(36)).coerceAtLeast(dp(280)),
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
+            alert.getButton(AlertDialog.BUTTON_POSITIVE).apply {
+                setTextColor(Color.WHITE)
+                backgroundTintList = ColorStateList.valueOf(accent)
+                setOnClickListener {
+                    alert.dismiss()
+                    downloadAndInstallUpdate(update)
+                }
             }
-            alert.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-                getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit()
-                    .putString(DEFERRED_UPDATE_VERSION, update.version).apply()
-                alert.dismiss()
+            alert.getButton(AlertDialog.BUTTON_NEGATIVE).apply {
+                setTextColor(softText)
+                setOnClickListener {
+                    getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit()
+                        .putString(DEFERRED_UPDATE_VERSION, update.version).apply()
+                    alert.dismiss()
+                }
             }
         }
         alert.show()
@@ -971,31 +1276,72 @@ class MainActivity : Activity() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(20), dp(10), dp(20), dp(10))
+            setPadding(dp(19), dp(10), dp(19), dp(8))
         }
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(15), dp(16), dp(15))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(65, 55, 150), Color.rgb(31, 41, 88))
+            ).apply { cornerRadius = dp(18).toFloat() }
+        }
+        hero.addView(TextView(this).apply {
+            text = "در حال به‌روزرسانی ARAZO"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+        })
+        hero.addView(TextView(this).apply {
+            text = "نسخهٔ " + update.version
+            textSize = 10.5f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(213, 211, 255))
+            setPadding(0, dp(5), 0, 0)
+        })
+        layout.addView(hero)
         updateProgressLabel = TextView(this).apply {
-            text = "در حال دریافت نسخهٔ " + update.version + "…"
-            textSize = 12f
+            text = "در حال آماده‌سازی دریافت…"
+            textSize = 11.5f
             setTextColor(softText)
+            setPadding(dp(2), dp(15), dp(2), dp(7))
         }
         layout.addView(updateProgressLabel)
+        val progressTrack = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = rounded(panelRaised, 14, border)
+        }
         updateProgressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             isIndeterminate = true
             progressTintList = ColorStateList.valueOf(successGreen)
             progressBackgroundTintList = ColorStateList.valueOf(border)
         }
-        layout.addView(updateProgressBar, LinearLayout.LayoutParams(
+        progressTrack.addView(updateProgressBar, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(7)
-        ).apply { topMargin = dp(14) })
-        val alert = AlertDialog.Builder(this).setTitle("به‌روزرسانی")
-            .setView(layout).setNegativeButton("لغو دانلود", null).create()
+        ))
+        layout.addView(progressTrack)
+        val alert = AlertDialog.Builder(this)
+            .setView(layout)
+            .setNegativeButton("لغو دانلود", null)
+            .create()
         alert.setCancelable(false)
         alert.setOnShowListener {
-            alert.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-                updateCancellation.cancel()
-                alert.getButton(AlertDialog.BUTTON_NEGATIVE).isEnabled = false
-                updateProgressLabel?.text = "در حال لغو دانلود…"
+            alert.window?.setBackgroundDrawable(rounded(panel, 24, border))
+            alert.window?.setLayout(
+                (resources.displayMetrics.widthPixels - dp(40)).coerceAtLeast(dp(280)),
+                WindowManager.LayoutParams.WRAP_CONTENT
+            )
+            alert.getButton(AlertDialog.BUTTON_NEGATIVE).apply {
+                setTextColor(softText)
+                setOnClickListener {
+                    updateCancellation.cancel()
+                    isEnabled = false
+                    updateProgressLabel?.text = "در حال لغو دانلود…"
+                }
             }
         }
         updateProgressDialog = alert
@@ -1098,6 +1444,10 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
+        if (isMorePageVisible) {
+            closeMorePage()
+            return
+        }
         val tab = currentTab()
         if (tab != null && !tab.isHome && tab.webView.canGoBack()) tab.webView.goBack()
         else if (tab != null && !tab.isHome) showHome()
