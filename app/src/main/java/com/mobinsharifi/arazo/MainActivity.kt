@@ -47,6 +47,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import java.io.File
+import java.security.KeyStore
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -100,6 +101,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         storage = BrowserStorage(this)
+        removeLegacyChatSettings()
         window.statusBarColor = background
         window.navigationBarColor = background
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -1151,6 +1153,21 @@ class MainActivity : Activity() {
             pendingInstallAfterPermission = false
         } catch (error: Exception) {
             toast("بازکردن نصب‌کننده ناموفق بود: " + (error.localizedMessage ?: "خطا"))
+        }
+    }
+
+    private fun removeLegacyChatSettings() {
+        runCatching {
+            getSharedPreferences("arazo_private_settings", MODE_PRIVATE)
+                .edit()
+                .clear()
+                .commit()
+        }
+        runCatching {
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (keyStore.containsAlias("arazo_api_key_v1")) {
+                keyStore.deleteEntry("arazo_api_key_v1")
+            }
         }
     }
 
