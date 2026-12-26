@@ -1,36 +1,53 @@
-# تنظیمات مالک مخزن
+# تنظیمات مخزن عمومی ARAZO
 
-این مخزن private است. پس از ادغام آماده‌سازی GitHub، این چند گزینه را یک‌بار در تنظیمات حساب بررسی کن.
+این مخزن عمومی است. تنظیمات زیر را در GitHub بررسی و در صورت امکان اعمال کنید.
 
-## قواعد شاخهٔ main
+## شاخهٔ اصلی
 
-در Settings → Rules → Rulesets یک Branch ruleset بساز. بررسی فعلی API برای مخزن خصوصی خطای 403 با پیام نیاز به GitHub Pro برگرداند؛ بنابراین این بخش روی طرح فعلی قابل اعمال نبود. مخزن را برای دور زدن این محدودیت عمومی نکن. تا زمان ارتقا به Pro، Pull Request و CI را به‌صورت دستی رعایت کن:
+در Settings → Rules → Rulesets یک Branch ruleset برای main تنظیم کنید:
 
 - نام: Protect main
 - هدف: شاخهٔ main
 - Require a pull request before merging: روشن
-- Require status checks to pass: روشن؛ Android CI / Build and test Android app را انتخاب کن.
+- Require status checks to pass: روشن؛ Android CI / Build and test Android app را انتخاب کنید.
 - Block force pushes: روشن
 - Restrict deletions: روشن
-- Require approvals: برای مخزن تک‌نفره خاموش بماند تا خودت پشت تأیید همکار متوقف نشوی.
-- اجازهٔ Squash merge را نگه دار؛ در صورت تمایل Merge commit و Rebase را خاموش کن.
+- Require approvals: برای مخزن تک‌نفره می‌تواند خاموش بماند.
+- Squash merge را مجاز نگه دارید.
 
-## Actions
+از آنجا که مخزن عمومی است، مشارکت‌کنندگان می‌توانند از Fork و Pull Request استفاده کنند؛ هیچ Secret یا مجوز انتشار نباید در اختیار اجرای Pull Request از Fork قرار بگیرد.
+
+## GitHub Actions
 
 در Settings → Actions → General:
-- Default workflow permissions را روی Read repository contents نگه دار.
+
+- Default workflow permissions را روی Read repository contents نگه دارید.
 - گزینهٔ Allow GitHub Actions to create and approve pull requests لازم نیست.
-- گردش‌کار انتشار مجوز contents: write را فقط در فایل workflow اعلام می‌کند.
+- گردش‌کار CI فقط به مجوز خواندن محتوا نیاز دارد.
+- مجوز contents: write فقط در گردش‌کار انتشار و برای ساخت GitHub Release استفاده شود.
+- Secretهای امضا هرگز در workflow مربوط به pull_request در دسترس نباشند.
 
-## امنیت وابستگی‌ها
+## امنیت مخزن عمومی
 
-در Settings → Advanced Security، در صورت در دسترس بودن برای مخزن:
-- Dependabot alerts را روشن کن.
-- Dependabot security updates را روشن کن.
-- Secret scanning و Push protection را در صورت پشتیبانی طرح/مخزن فعال کن.
+در Settings → Security:
 
-## امضای APK
+- Dependabot alerts را در صورت ارائه فعال کنید.
+- Dependabot security updates را در صورت ارائه فعال کنید.
+- Secret scanning و Push protection را در صورت پشتیبانی برای مخزن فعال کنید.
+- Private vulnerability reporting را فعال کنید تا گزارش آسیب‌پذیری در Issue عمومی منتشر نشود.
+- در صورت امکان، Code scanning را نیز برای شاخهٔ اصلی فعال کنید.
 
-در Settings → Secrets and variables → Actions باید یک Repository Secret با نام `MOBIN_APPS_SIGNING_BUNDLE` موجود باشد. مقدار آن باید Signing Bundle کامل مشترک Mobin Apps باشد و چهار بخش `ANDROID_KEYSTORE_BASE64`، `ANDROID_KEYSTORE_PASSWORD`، `ANDROID_KEY_ALIAS` و `ANDROID_KEY_PASSWORD` را دربر بگیرد.
+عمومی‌بودن مخزن به این معنی است که تمام فایل‌ها، شاخه‌ها، تگ‌ها، Commitها و Releaseهای عمومی قابل مشاهده‌اند. پیش از انتشار هر تغییر، تاریخچه و فایل‌های جدید را از نظر Secret بررسی کنید. اگر قبلاً کلیدی در Git Commit شده باشد، حذف فایل از آخرین نسخه کافی نیست؛ کلید باید باطل و در صورت لزوم تاریخچه پاک‌سازی شود.
 
-برای این مخزن Secretهای جداگانهٔ ARAZO لازم نیست. مقدار Secret، keystore یا رمزها را در فایل‌های مخزن، Issue یا لاگ قرار نده.
+## Secretهای انتشار
+
+Signing Bundle مشترک Mobin Apps فقط در Settings → Secrets and variables → Actions با نام MOBIN_APPS_SIGNING_BUNDLE نگهداری شود. مقدار آن نباید در فایل‌های مخزن، Issue، PR یا لاگ چاپ شود.
+
+برای نسخه‌های مرورگر، به‌روزرسانی داخلی باید از GitHub Releases عمومی استفاده کند و برای دریافت Release عمومی از کاربر PAT درخواست نکند. کد فعلی نسخهٔ 1.1.2 هنوز متعلق به نسل قبلی برنامه است و این تغییر باید همراه بازطراحی برنامه اعمال شود.
+
+## انتشار
+
+- Releaseها در مخزن عمومی قابل مشاهده و دانلود خواهند بود.
+- نام گردش‌کار انتشار باید با انتشار عمومی سازگار باشد.
+- فقط چهار Release پایدار اخیر نگهداری شوند.
+- قبل از انتشار نسخهٔ مرورگر، CI باید تست‌های WebView و Android 10 را اجرا کند.
