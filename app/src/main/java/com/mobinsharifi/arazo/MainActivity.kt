@@ -465,6 +465,26 @@ class MainActivity : Activity() {
 
         @android.webkit.JavascriptInterface
         fun clearBrowsingData() { mainHandler.post { confirmClearBrowsingData() } }
+
+        @android.webkit.JavascriptInterface
+        fun showBookmarks() {
+            mainHandler.post { showEntries(storage.bookmarks(), "نشانک‌ها", true) }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun showHistory() {
+            mainHandler.post { showEntries(storage.history(), "تاریخچه", false) }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun toggleDesktopMode() {
+            mainHandler.post { this@MainActivity.toggleDesktopMode() }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun checkForUpdates() {
+            mainHandler.post { this@MainActivity.checkForUpdates(showFeedback = true, force = true) }
+        }
     }
 
     private fun equalBottomLayout(): LinearLayout.LayoutParams =
