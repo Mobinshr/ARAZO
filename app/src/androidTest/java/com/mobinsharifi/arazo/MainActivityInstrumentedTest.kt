@@ -20,17 +20,20 @@ class MainActivityInstrumentedTest {
     private val context by lazy { ApplicationProvider.getApplicationContext<Context>() }
     private val sessionStore by lazy { BrowserSessionStore(context) }
     private val uiStore by lazy { BrowserUiSettingsStore(context) }
+    private val browserStorage by lazy { BrowserStorage(context) }
 
     @Before
     fun resetBrowserState() {
         sessionStore.clear()
         uiStore.saveJson("{}")
+        browserStorage.setSearchEngine(BrowserSearchEngine.GOOGLE)
     }
 
     @After
     fun clearBrowserState() {
         sessionStore.clear()
         uiStore.saveJson("{}")
+        browserStorage.setSearchEngine(BrowserSearchEngine.GOOGLE)
     }
 
     @Test
