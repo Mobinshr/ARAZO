@@ -121,7 +121,7 @@ class MainActivityInstrumentedTest {
                 it.getJSONObject("settings").optString("searchEngine") == "wikipedia"
             }
             assertEquals("wikipedia", updated.getJSONObject("settings").getString("searchEngine"))
-            assertEquals(6, updated.getJSONObject("settings").optInt("tabPanelHeight", 430).let { 6 })
+            assertEquals(6, updated.optInt("accents"))
         }
     }
 }
