@@ -56,7 +56,6 @@ import androidx.core.view.WindowInsetsCompat
 import java.io.File
 import java.security.KeyStore
 import java.util.concurrent.Executors
-import java.util.zip.GZIPInputStream
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -242,19 +241,7 @@ class MainActivity : Activity() {
         )
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
-        chromeView.loadUrl(Uri.fromFile(inflateChromeHtml()).toString())
-    }
-
-    private fun inflateChromeHtml(): File {
-        val destination = File(cacheDir, "arazo-chrome-" + BuildConfig.VERSION_NAME + ".html")
-        if (destination.exists() && destination.length() > 8_000L) return destination
-        destination.parentFile?.mkdirs()
-        assets.open("arazo/index.html.gz").use { compressed ->
-            GZIPInputStream(compressed).use { input ->
-                destination.outputStream().use { output -> input.copyTo(output) }
-            }
-        }
-        return destination
+        chromeView.loadUrl("file:///android_asset/arazo/index.html")
     }
 
     private fun updateActiveWebViewLayout() {
