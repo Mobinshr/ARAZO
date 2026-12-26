@@ -111,9 +111,10 @@ class MainActivityInstrumentedTest {
             assertEquals("google", initial.getJSONObject("settings").getString("searchEngine"))
             scenario.clickChrome("btnSettings")
             scenario.awaitChromeSnapshot { it.optBoolean("settingsOpen") }
-            scenario.evaluateChrome(
+            val wikipediaOptionExists = scenario.evaluateChrome(
                 "document.querySelector('#settingSearch option[value=wikipedia]') !== null"
-            )
+            ) as? Boolean ?: false
+            assertTrue(wikipediaOptionExists)
             scenario.evaluateChrome(
                 "document.querySelector('#settingSearch').value='wikipedia';document.querySelector('#settingSearch').dispatchEvent(new Event('change'));'changed'"
             )
