@@ -10,9 +10,23 @@ import org.json.JSONObject
 internal class BrowserUiSettingsStore(context: Context) {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
-    fun loadJson(): String = preferences.getString(KEY_SETTINGS, null)
-        ?.let(::sanitize)
-        ?: DEFAULT_SETTINGS
+    fun loadJson(): String {
+        preferences.getString(KEY_SETTINGS, null)?.let { return sanitize(it) }
+
+        // Preserve the user's search-engine and bottom-bar choices from v2.0.5.
+        val migrated = runCatching {
+            JSONObject(DEFAULT_SETTINGS).apply {
+                put("searchEngine", BrowserStorage(context).searchEngine().name.lowercase())
+                val legacyUi = context.getSharedPreferences(LEGACY_UI_PREFERENCES, Context.MODE_PRIVATE)
+                if (legacyUi.contains(LEGACY_HIDE_BOTTOM_BAR)) {
+                    put("showStatusBar", !legacyUi.getBoolean(LEGACY_HIDE_BOTTOM_BAR, false))
+                }
+            }.toString()
+        }.getOrDefault(DEFAULT_SETTINGS)
+        val safe = sanitize(migrated)
+        preferences.edit().putString(KEY_SETTINGS, safe).apply()
+        return safe
+    }
 
     fun saveJson(raw: String): String {
         val safe = sanitize(raw)
@@ -47,6 +61,8 @@ internal class BrowserUiSettingsStore(context: Context) {
 
     private companion object {
         const val PREFERENCES_NAME = "arazo_html_chrome_settings"
+        const val LEGACY_UI_PREFERENCES = "arazo_ui_preferences"
+        const val LEGACY_HIDE_BOTTOM_BAR = "hide_bottom_bar"
         const val KEY_SETTINGS = "settings_json"
         const val MAX_SETTINGS_LENGTH = 8 * 1024
         const val MAX_URL_LENGTH = 2048
