@@ -28,7 +28,13 @@ internal fun ActivityScenario<MainActivity>.evaluateChrome(script: String, timeo
 
 internal fun ActivityScenario<MainActivity>.awaitChromeSnapshot(
     timeoutMs: Long = 15_000,
-    predicate: (JSONObject) -> Boolean = { it.optBoolean("ready") }
+    predicate: (JSONObject) -> Boolean = {
+        val viewport = it.optJSONObject("viewport")
+        it.optBoolean("ready") &&
+            viewport != null &&
+            viewport.optDouble("width", 0.0) > 0.0 &&
+            viewport.optDouble("height", 0.0) > 0.0
+    }
 ): JSONObject {
     val deadline = System.currentTimeMillis() + timeoutMs
     var last: JSONObject? = null
