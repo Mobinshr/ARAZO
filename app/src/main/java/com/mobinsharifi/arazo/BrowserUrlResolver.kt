@@ -23,7 +23,10 @@ internal object BrowserUrlResolver {
         }
 
         val hasWhitespace = value.any { it.isWhitespace() }
-        val explicitScheme = SCHEME_PATTERN.containsMatchIn(value)
+        val colon = value.indexOf(':')
+        val beforeColon = if (colon > 0) value.substring(0, colon) else ""
+        val explicitScheme = SCHEME_PATTERN.containsMatchIn(value) &&
+            (!beforeColon.contains('.') || value.startsWith("http://", true) || value.startsWith("https://", true))
 
         if (explicitScheme) {
             val uri = try { URI(value) } catch (_: Exception) {
