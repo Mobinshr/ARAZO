@@ -42,32 +42,32 @@ class BrowserUiSettingsStoreInstrumentedTest : BrowserInstrumentedTestBase() {
         val store = BrowserUiSettingsStore(context)
         val migrated = JSONObject(store.loadJson())
 
-        assertEquals(true, migrated.getBoolean("showStatusBar"))
+        assertEquals(false, migrated.getBoolean("showStatusBar"))
         assertEquals("bing", migrated.getString("searchEngine"))
 
         legacyUiPrefs.edit().putBoolean("hide_bottom_bar", false).commit()
         browserDataPrefs.edit().putString("search_engine", BrowserSearchEngine.GOOGLE.name).commit()
 
         val loadedAgain = JSONObject(store.loadJson())
-        assertEquals(true, loadedAgain.getBoolean("showStatusBar"))
+        assertEquals(false, loadedAgain.getBoolean("showStatusBar"))
         assertEquals("bing", loadedAgain.getString("searchEngine"))
     }
 
     @Test
-    fun repairsTheIncorrectV300StatusBarMigrationOnlyOnce() {
+    fun migratesHuaweiChromeFooterDefaultOnlyOnce() {
         settingsPrefs.edit()
             .putString("settings_json", """{"showStatusBar":false,"searchEngine":"bing"}""")
             .commit()
         val store = BrowserUiSettingsStore(context)
 
         val repaired = JSONObject(store.loadJson())
-        assertEquals(true, repaired.getBoolean("showStatusBar"))
+        assertEquals(false, repaired.getBoolean("showStatusBar"))
         assertEquals("bing", repaired.getString("searchEngine"))
 
-        val intentionallyHidden = JSONObject(store.saveJson("""{"showStatusBar":false}"""))
-        assertEquals(false, intentionallyHidden.getBoolean("showStatusBar"))
+        val intentionallyShown = JSONObject(store.saveJson("""{"showStatusBar":true}"""))
+        assertEquals(true, intentionallyShown.getBoolean("showStatusBar"))
 
         val loadedAgain = JSONObject(store.loadJson())
-        assertEquals(false, loadedAgain.getBoolean("showStatusBar"))
+        assertEquals(true, loadedAgain.getBoolean("showStatusBar"))
     }
 }
