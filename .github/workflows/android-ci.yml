@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - main
-      - "feature/**"
-      - "chore/**"
-      - "fix/**"
   pull_request:
     branches:
       - main
@@ -23,7 +20,7 @@ jobs:
   build:
     name: Build, test and package unsigned release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -80,10 +77,26 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 29
-          target: default
+          target: google_apis
           arch: x86_64
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          script: ./gradlew --no-daemon connectedDebugAndroidTest
+          script: bash .github/scripts/run-android-instrumentation.sh
+
+      - name: Upload Android API 29 diagnostics
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ARAZO-api29-diagnostics-${{ github.run_number }}
+          path: |
+            android-api29-diagnostics.txt
+            android-api29-tests.log
+            android-api29-logcat.txt
+            app/build/outputs/androidTest-results/connected/**/*.xml
+            app/build/reports/androidTests/connected/**
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload the exact unsigned release APK for signing
         uses: actions/upload-artifact@v6

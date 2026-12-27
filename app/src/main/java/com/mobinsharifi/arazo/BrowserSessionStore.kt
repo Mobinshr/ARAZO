@@ -89,6 +89,7 @@ internal class BrowserSessionStore(context: Context) {
     }
 
     private fun isRestorableUrl(value: String): Boolean {
+        if (value.equals("about:blank", ignoreCase = true)) return true
         if (value.any { it.isISOControl() }) return false
         return runCatching {
             val uri = URI(value)

@@ -23,6 +23,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -38,6 +39,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
+import android.webkit.JsResult
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -56,6 +58,8 @@ import androidx.core.view.WindowInsetsCompat
 import java.io.File
 import java.security.KeyStore
 import java.util.concurrent.Executors
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : Activity() {
 
@@ -70,7 +74,14 @@ class MainActivity : Activity() {
 
     private lateinit var storage: BrowserStorage
     private lateinit var sessionStore: BrowserSessionStore
-    private lateinit var root: LinearLayout
+    private lateinit var root: FrameLayout
+    private lateinit var chromeView: BrowserChromeWebView
+    private lateinit var uiSettingsStore: BrowserUiSettingsStore
+    private var uiSettings = JSONObject()
+    private var chromePageReady = false
+    private var settingsOverlayOpen = false
+    private var tabsOverlayOpen = false
+    private var contentViewport = RectF()
     private lateinit var brandRow: LinearLayout
     private lateinit var addressRow: LinearLayout
     private lateinit var bottomBar: LinearLayout
@@ -104,199 +115,408 @@ class MainActivity : Activity() {
         }
     }
 
-    private val background = Color.rgb(8, 11, 19)
-    private val panel = Color.rgb(17, 23, 37)
-    private val panelRaised = Color.rgb(24, 31, 49)
-    private val border = Color.rgb(42, 53, 76)
-    private val accent = Color.rgb(139, 122, 255)
-    private val accentBright = Color.rgb(177, 165, 255)
-    private val textColor = Color.rgb(245, 247, 255)
-    private val softText = Color.rgb(194, 201, 220)
-    private val mutedText = Color.rgb(135, 147, 171)
-    private val successGreen = Color.rgb(80, 214, 176)
+    private var background = Color.rgb(8, 10, 20)
+    private var panel = Color.rgb(16, 20, 39)
+    private var panelRaised = Color.rgb(24, 29, 56)
+    private var border = Color.rgb(48, 55, 84)
+    private var accent = Color.rgb(99, 102, 241)
+    private var accentBright = Color.rgb(168, 85, 247)
+    private var textColor = Color.rgb(233, 236, 255)
+    private var softText = Color.rgb(178, 185, 218)
+    private var mutedText = Color.rgb(141, 149, 189)
+    private var successGreen = Color.rgb(34, 197, 94)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         storage = BrowserStorage(this)
         sessionStore = BrowserSessionStore(this)
+        uiSettingsStore = BrowserUiSettingsStore(this)
+        uiSettings = JSONObject(uiSettingsStore.loadJson())
+        applyBrowserUiSettings(uiSettings.toString())
         removeLegacyChatSettings()
-        window.statusBarColor = background
-        window.navigationBarColor = background
+
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         buildInterface()
-        if (!restoreSession()) createTab(showHome = true)
+
+        when (uiSettings.optString("startupBehavior", "home")) {
+            "restore" -> if (!restoreSession()) openConfiguredHomeTab()
+            "blank" -> createTab(showHome = false, initialUrl = "about:blank")
+            else -> openConfiguredHomeTab()
+        }
+
         cleanupStaleUpdateFiles()
-        window.decorView.post {
-            maybeCheckForUpdates()
-            mainHandler.postDelayed(updateCheckRunnable, UPDATE_CHECK_INTERVAL_MS)
+        if (!BuildConfig.DEBUG) {
+            window.decorView.post {
+                maybeCheckForUpdates()
+                mainHandler.postDelayed(updateCheckRunnable, UPDATE_CHECK_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun openConfiguredHomeTab() {
+        val configured = uiSettings.optString("homePage", "arazo://home").trim()
+        if (configured.isBlank() || configured.equals("arazo://home", true)) {
+            createTab(showHome = true)
+            return
+        }
+        runCatching { BrowserUrlResolver.resolve(configured, storage.searchEngine()) }
+            .onSuccess { createTab(showHome = false, initialUrl = it) }
+            .onFailure { createTab(showHome = true) }
+    }
+
+    private fun newTabFromSettings() {
+        when (uiSettings.optString("newTabBehavior", "home")) {
+            "blank" -> createTab(showHome = false, initialUrl = "about:blank")
+            "custom" -> {
+                val custom = uiSettings.optString("newTabCustomUrl", "").trim()
+                if (custom.isBlank()) openConfiguredHomeTab()
+                else runCatching { BrowserUrlResolver.resolve(custom, storage.searchEngine()) }
+                    .onSuccess {
+                        if (it == "arazo://home") openConfiguredHomeTab()
+                        else createTab(showHome = false, initialUrl = it)
+                    }
+                    .onFailure { toast("نشانی تب جدید معتبر نیست.") }
+            }
+            else -> openConfiguredHomeTab()
         }
     }
 
     private fun buildInterface() {
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        root = FrameLayout(this).apply {
+            id = R.id.browser_content
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
             setBackgroundColor(this@MainActivity.background)
-            clipToPadding = false
         }
-        val baseLeft = root.paddingLeft
-        val baseTop = root.paddingTop
-        val baseRight = root.paddingRight
-        val baseBottom = root.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             view.setPadding(
-                baseLeft + maxOf(bars.left, cutout.left),
-                baseTop + maxOf(bars.top, cutout.top),
-                baseRight + maxOf(bars.right, cutout.right),
-                baseBottom + maxOf(bars.bottom, cutout.bottom, ime.bottom)
+                maxOf(bars.left, cutout.left),
+                maxOf(bars.top, cutout.top),
+                maxOf(bars.right, cutout.right),
+                maxOf(bars.bottom, cutout.bottom)
             )
+            view.post { updateActiveWebViewLayout() }
             insets
         }
 
-        brandRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(20), dp(9), dp(16), dp(7))
-        }
-        val brandCopy = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-        }
-        brandCopy.addView(TextView(this).apply {
-            text = "ARAZO"
-            textSize = 20f
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            letterSpacing = 0.13f
-            setTextColor(textColor)
-        })
-        brandCopy.addView(View(this).apply {
-            background = rounded(accentBright, 4)
-        }, LinearLayout.LayoutParams(dp(5), dp(5)).apply {
-            leftMargin = dp(7)
-        })
-        brandRow.addView(brandCopy, LinearLayout.LayoutParams(0, dp(44), 1f))
-        brandRow.addView(iconButton("update", "بررسی به‌روزرسانی") {
-            checkForUpdates(showFeedback = true)
-        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply {
-            rightMargin = dp(8)
-        })
-        brandRow.addView(fourDotButton(), LinearLayout.LayoutParams(dp(44), dp(44)))
-        root.addView(brandRow, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(64)
-        ))
-
-        addressRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(16), dp(4), dp(16), dp(13))
-        }
-        val addressShell = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(dp(13), 0, dp(11), 0)
-            background = rounded(panel, 19, border)
-            elevation = dp(2).toFloat()
-        }
-        addressShell.addView(BrowserIconView(this@MainActivity, "search", accentBright, 20f), LinearLayout.LayoutParams(
-            dp(30), dp(50)
-        ))
-        securityIndicator = TextView(this).apply {
-            id = R.id.browser_security_status
-            textSize = 9.5f
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            gravity = Gravity.CENTER
-            maxLines = 1
-            visibility = View.GONE
-            setPadding(dp(2), 0, dp(2), 0)
-        }
-        addressShell.addView(securityIndicator, LinearLayout.LayoutParams(dp(43), dp(50)))
-        addressInput = EditText(this).apply {
-            id = R.id.browser_address
-            hint = "جست‌وجو یا نشانی وب را وارد کن"
-            textSize = 15f
-            setTextColor(textColor)
-            setHintTextColor(mutedText)
-            setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            imeOptions = EditorInfo.IME_ACTION_GO
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            textDirection = View.TEXT_DIRECTION_FIRST_STRONG_LTR
-            gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
-            setPadding(dp(7), 0, dp(7), 0)
+        chromeView = BrowserChromeWebView(this).apply {
+            id = R.id.browser_chrome
             setBackgroundColor(Color.TRANSPARENT)
-            setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_GO ||
-                    actionId == EditorInfo.IME_ACTION_DONE
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = false
+                databaseEnabled = false
+                allowFileAccess = true
+                allowContentAccess = false
+                allowFileAccessFromFileURLs = false
+                allowUniversalAccessFromFileURLs = false
+                javaScriptCanOpenWindowsAutomatically = false
+                setSupportMultipleWindows(false)
+                blockNetworkLoads = true
+                cacheMode = WebSettings.LOAD_NO_CACHE
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            }
+            addJavascriptInterface(ChromeBridge(), "NativeBrowser")
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+
+                @Suppress("DEPRECATION")
+                override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = true
+
+                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    Log.i("ARAZO_CHROME", "HTML chrome page started: $url")
+                }
+
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    error: WebResourceError
                 ) {
-                    submitAddress()
-                    true
-                } else false
+                    if (request.isForMainFrame) {
+                        Log.e("ARAZO_CHROME", "HTML chrome load failed: ${request.url} code=${error.errorCode} description=${error.description}")
+                    }
+                }
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    Log.i("ARAZO_CHROME", "HTML chrome page finished: $url title=${view.title}")
+                    chromePageReady = true
+                    pushBrowserState()
+                    notifyChromeProgress(100, "آماده")
+                    view.post { updateActiveWebViewLayout() }
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage): Boolean {
+                    val level = consoleMessage.messageLevel().name
+                    val message = "${consoleMessage.message()} at ${consoleMessage.sourceId()}:${consoleMessage.lineNumber()}"
+                    if (consoleMessage.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                        Log.e("ARAZO_CHROME_JS", message)
+                    } else {
+                        Log.d("ARAZO_CHROME_JS", "$level: $message")
+                    }
+                    return true
+                }
+
+                override fun onJsConfirm(
+                    view: WebView,
+                    url: String,
+                    message: String,
+                    result: JsResult
+                ): Boolean {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("تأیید عملیات")
+                        .setMessage(message.take(500))
+                        .setPositiveButton("تأیید") { _, _ -> result.confirm() }
+                        .setNegativeButton("انصراف") { _, _ -> result.cancel() }
+                        .setOnCancelListener { result.cancel() }
+                        .show()
+                    return true
+                }
             }
         }
-        addressShell.addView(addressInput, LinearLayout.LayoutParams(0, dp(52), 1f))
-        addressRow.addView(addressShell, LinearLayout.LayoutParams(0, dp(54), 1f))
-        root.addView(addressRow)
 
-        contentFrame = FrameLayout(this).apply {
-            id = R.id.browser_content
-            setBackgroundColor(this@MainActivity.background)
-        }
-        root.addView(contentFrame, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
-
-        bottomBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
-            background = rounded(panel, 22, border)
-            setPadding(dp(7), dp(5), dp(7), dp(5))
-            elevation = dp(8).toFloat()
-        }
-        backNavIcon = BrowserIconView(this@MainActivity, "back", mutedText, 21f)
-        forwardNavIcon = BrowserIconView(this@MainActivity, "forward", mutedText, 21f)
-        homeNavIcon = BrowserIconView(this@MainActivity, "home", accentBright, 21f)
-        bookmarkButton = BrowserIconView(this@MainActivity, "bookmark", mutedText, 20f)
-
-        bottomBar.addView(navigationItem(backNavIcon, "بازگشت") { goBack() }, equalBottomLayout())
-        bottomBar.addView(navigationItem(forwardNavIcon, "جلو") { goForward() }, equalBottomLayout())
-        bottomBar.addView(navigationItem(homeNavIcon, "خانه") { showHome() }, equalBottomLayout())
-        bottomBar.addView(navigationItem(bookmarkButton, "نشانک") { toggleBookmark() }, equalBottomLayout())
-        tabCountView = TextView(this).apply {
-            id = R.id.browser_tabs
-            text = "1"
-            textSize = 15f
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setTextColor(textColor)
-            background = rounded(panelRaised, 11, border)
-        }
-        bottomBar.addView(navigationItem(tabCountView, "برگه‌ها") { showTabsDialog() }, equalBottomLayout())
-        bottomBar.id = R.id.browser_bottom_bar
-        root.addView(bottomBar, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(68)
-        ).apply {
-            leftMargin = dp(14)
-            rightMargin = dp(14)
-            topMargin = dp(4)
-            bottomMargin = dp(8)
-        })
-        bottomBar.visibility = if (isBottomBarHidden()) View.GONE else View.VISIBLE
-
+        root.addView(
+            chromeView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
+        chromeView.loadUrl("file:///android_asset/arazo/index.html")
+    }
+
+    private fun updateActiveWebViewLayout() {
+        if (!::root.isInitialized || !::chromeView.isInitialized) return
+        val tab = currentTab() ?: return
+        val webView = tab.webView
+        val density = resources.displayMetrics.density
+        val left = (contentViewport.left * density).toInt().coerceAtLeast(0)
+        val top = (contentViewport.top * density).toInt().coerceAtLeast(0)
+        val width = (contentViewport.width() * density).toInt()
+        val height = (contentViewport.height() * density).toInt()
+        val params = FrameLayout.LayoutParams(width.coerceAtLeast(1), height.coerceAtLeast(1)).apply {
+            leftMargin = left
+            topMargin = top
+            gravity = Gravity.TOP or Gravity.LEFT
+        }
+        if (webView.parent !== root) {
+            (webView.parent as? ViewGroup)?.removeView(webView)
+            root.addView(webView, 0, params)
+        } else {
+            webView.layoutParams = params
+        }
+        webView.visibility = if (tab.isHome || width < 1 || height < 1) View.GONE else View.VISIBLE
+        webView.setBackgroundColor(background)
+    }
+
+    private fun notifyChromeProgress(progress: Int, status: String) {
+        if (!::chromeView.isInitialized || !chromePageReady) return
+        val script = "window.arazoNativeProgress && window.arazoNativeProgress(" +
+            progress + ", " + JSONObject.quote(status) + ");"
+        chromeView.post { chromeView.evaluateJavascript(script, null) }
+    }
+
+    private fun notifyChromeToast(message: String) {
+        if (!::chromeView.isInitialized || !chromePageReady) return
+        val script = "window.arazoNativeToast && window.arazoNativeToast(" +
+            JSONObject.quote(message) + ");"
+        chromeView.post { chromeView.evaluateJavascript(script, null) }
+    }
+
+    private fun pushBrowserState() {
+        if (!::chromeView.isInitialized || !chromePageReady) return
+        val array = JSONArray()
+        tabs.forEach { tab ->
+            val url = tab.url
+            val favicon = when {
+                tab.isHome -> "A"
+                url.isBlank() || url == "about:blank" -> "∅"
+                else -> runCatching {
+                    Uri.parse(url).host.orEmpty().removePrefix("www.").firstOrNull()?.uppercase() ?: "W"
+                }.getOrDefault("W")
+            }
+            array.put(
+                JSONObject()
+                    .put("id", tab.id)
+                    .put("title", tab.title.ifBlank { "برگهٔ جدید" })
+                    .put("url", url)
+                    .put("isHome", tab.isHome)
+                    .put("favicon", favicon)
+            )
+        }
+        val active = currentTab()
+        val payload = JSONObject()
+            .put("tabs", array)
+            .put("activeId", currentTabId)
+            .put("canGoBack", active?.let { !it.isHome && it.webView.canGoBack() } ?: false)
+            .put("canGoForward", active?.let { !it.isHome && it.webView.canGoForward() } ?: false)
+            .put("isBookmarked", active?.let { !it.isHome && storage.isBookmarked(it.url) } ?: false)
+        val script = "window.arazoNativeState && window.arazoNativeState(" +
+            JSONObject.quote(payload.toString()) + ");"
+        chromeView.post { chromeView.evaluateJavascript(script, null) }
+    }
+
+    private fun applyBrowserUiSettings(raw: String) {
+        val safe = if (::uiSettingsStore.isInitialized) uiSettingsStore.saveJson(raw) else raw
+        uiSettings = runCatching { JSONObject(safe) }.getOrDefault(JSONObject())
+        val light = uiSettings.optString("theme", "dark") == "light"
+        background = Color.parseColor(if (light) "#f2f4fb" else "#080a14")
+        panel = Color.parseColor(if (light) "#ffffff" else "#101427")
+        panelRaised = Color.parseColor(if (light) "#eef1f9" else "#181d38")
+        border = Color.parseColor(if (light) "#dce1ef" else "#333a5a")
+        textColor = Color.parseColor(if (light) "#12172b" else "#e9ecff")
+        softText = Color.parseColor(if (light) "#3f4968" else "#b8c0e0")
+        mutedText = Color.parseColor(if (light) "#5d6788" else "#8d95bd")
+        val accentPair = when (uiSettings.optString("accent", "indigo")) {
+            "blue" -> "#3b82f6" to "#06b6d4"
+            "green" -> "#10b981" to "#22c55e"
+            "orange" -> "#f97316" to "#f59e0b"
+            "pink" -> "#ec4899" to "#f43f5e"
+            "purple" -> "#a855f7" to "#8b5cf6"
+            else -> "#6366f1" to "#a855f7"
+        }
+        accent = Color.parseColor(accentPair.first)
+        accentBright = Color.parseColor(accentPair.second)
+        successGreen = Color.parseColor("#22c55e")
+        if (::root.isInitialized) root.setBackgroundColor(background)
+        window.statusBarColor = background
+        window.navigationBarColor = background
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+        val zoom = uiSettings.optInt("pageZoom", 100).coerceIn(80, 150)
+        tabs.forEach { tab ->
+            tab.webView.settings.textZoom = zoom
+            tab.webView.setInitialScale(zoom)
+            tab.webView.setBackgroundColor(background)
+        }
+        val engine = runCatching {
+            BrowserSearchEngine.valueOf(uiSettings.optString("searchEngine", "google").uppercase())
+        }.getOrDefault(BrowserSearchEngine.GOOGLE)
+        if (::storage.isInitialized) storage.setSearchEngine(engine)
+        if (::chromeView.isInitialized) chromeView.post { updateActiveWebViewLayout() }
+        pushBrowserState()
+    }
+
+    private inner class ChromeBridge {
+        @android.webkit.JavascriptInterface
+        fun loadSettings(): String = uiSettingsStore.loadJson()
+
+        @android.webkit.JavascriptInterface
+        fun versionName(): String = BuildConfig.VERSION_NAME
+
+        @android.webkit.JavascriptInterface
+        fun saveSettings(raw: String) {
+            val safe = uiSettingsStore.saveJson(raw)
+            mainHandler.post { applyBrowserUiSettings(safe) }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun applySettings(raw: String) {
+            val safe = uiSettingsStore.saveJson(raw)
+            mainHandler.post { applyBrowserUiSettings(safe) }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun onUiReady() {
+            mainHandler.post {
+                chromePageReady = true
+                applyBrowserUiSettings(uiSettingsStore.loadJson())
+                pushBrowserState()
+                notifyChromeProgress(100, "آماده")
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun setViewportBounds(left: Float, top: Float, width: Float, height: Float) {
+            mainHandler.post {
+                if (!::chromeView.isInitialized) return@post
+                contentViewport.set(left, top, left + width, top + height)
+                val density = resources.displayMetrics.density
+                chromeView.updateViewport(left * density, top * density, width * density, height * density)
+                updateActiveWebViewLayout()
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun setOverlayState(settingsVisible: Boolean, tabsVisible: Boolean) {
+            mainHandler.post {
+                settingsOverlayOpen = settingsVisible
+                tabsOverlayOpen = tabsVisible
+                if (::chromeView.isInitialized) chromeView.overlayVisible = settingsVisible || tabsVisible
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun navigate(raw: String) {
+            mainHandler.post {
+                runCatching { BrowserUrlResolver.resolve(raw, storage.searchEngine()) }
+                    .onSuccess { if (it == "arazo://home") showHome() else loadUrl(it) }
+                    .onFailure { toast(it.localizedMessage ?: "نشانی معتبر نیست.") }
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun newTab(raw: String) {
+            mainHandler.post {
+                if (raw.isBlank()) newTabFromSettings()
+                else runCatching { BrowserUrlResolver.resolve(raw, storage.searchEngine()) }
+                    .onSuccess { if (it == "arazo://home") createTab(true) else createTab(false, it) }
+                    .onFailure { toast(it.localizedMessage ?: "نشانی تب جدید معتبر نیست.") }
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun switchTab(id: Long) { mainHandler.post { switchToTab(id) } }
+
+        @android.webkit.JavascriptInterface
+        fun closeTab(id: Long) { mainHandler.post { this@MainActivity.closeTab(id) } }
+
+        @android.webkit.JavascriptInterface
+        fun goBack() { mainHandler.post { this@MainActivity.goBack() } }
+
+        @android.webkit.JavascriptInterface
+        fun goForward() { mainHandler.post { this@MainActivity.goForward() } }
+
+        @android.webkit.JavascriptInterface
+        fun reload() { mainHandler.post { currentTab()?.let { if (!it.isHome) it.webView.reload() } } }
+
+        @android.webkit.JavascriptInterface
+        fun goHome() { mainHandler.post { showHome() } }
+
+        @android.webkit.JavascriptInterface
+        fun toggleBookmark() { mainHandler.post { this@MainActivity.toggleBookmark() } }
+
+        @android.webkit.JavascriptInterface
+        fun clearBrowsingData() { mainHandler.post { confirmClearBrowsingData() } }
+
+        @android.webkit.JavascriptInterface
+        fun showBookmarks() {
+            mainHandler.post { showEntries(storage.bookmarks(), "نشانک‌ها", true) }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun showHistory() {
+            mainHandler.post { showEntries(storage.history(), "تاریخچه", false) }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun toggleDesktopMode() {
+            mainHandler.post { this@MainActivity.toggleDesktopMode() }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun checkForUpdates() {
+            mainHandler.post { this@MainActivity.checkForUpdates(showFeedback = true, force = true) }
+        }
     }
 
     private fun equalBottomLayout(): LinearLayout.LayoutParams =
@@ -428,7 +648,9 @@ class MainActivity : Activity() {
             cacheMode = WebSettings.LOAD_DEFAULT
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
+            textZoom = uiSettings.optInt("pageZoom", 100).coerceIn(80, 150)
         }
+        webView.setInitialScale(uiSettings.optInt("pageZoom", 100).coerceIn(80, 150))
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
 
         webView.webViewClient = object : WebViewClient() {
@@ -443,12 +665,9 @@ class MainActivity : Activity() {
                 tab.isHome = false
                 tab.isLoaded = true
                 tab.url = url
-                if (currentTabId == tab.id) updateSecurityIndicator(url)
                 if (currentTabId == tab.id) {
-                    addressInput.setText(url)
-                    progressBar.visibility = View.VISIBLE
-                    progressBar.progress = 8
-                    updateNavigationControls()
+                    notifyChromeProgress(8, "در حال بارگذاری…")
+                    pushBrowserState()
                 }
             }
 
@@ -458,12 +677,8 @@ class MainActivity : Activity() {
                 storage.addHistory(tab.title, url)
                 persistSession()
                 if (currentTabId == tab.id) {
-                    addressInput.setText(url)
-                    updateSecurityIndicator(url)
-                    addressInput.setSelection(addressInput.text.length)
-                    progressBar.visibility = View.GONE
-                    updateNavigationControls()
-                    updateBookmarkState()
+                    notifyChromeProgress(100, "بارگذاری شد")
+                    pushBrowserState()
                 }
             }
 
@@ -480,7 +695,7 @@ class MainActivity : Activity() {
                 error: WebResourceError
             ) {
                 if (request.isForMainFrame && currentTabId == tab.id) {
-                    progressBar.visibility = View.GONE
+                    notifyChromeProgress(100, "بارگذاری ناموفق")
                     toast("بارگذاری صفحه ناموفق بود. اینترنت را بررسی کن.")
                 }
             }
@@ -519,8 +734,8 @@ class MainActivity : Activity() {
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 if (currentTabId == tab.id) {
-                    progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
-                    progressBar.progress = newProgress
+                    val status = if (newProgress >= 100) "بارگذاری شد" else "در حال بارگذاری…"
+                    notifyChromeProgress(newProgress, status)
                 }
             }
 
@@ -555,6 +770,7 @@ class MainActivity : Activity() {
     private fun handleNavigation(uri: Uri): Boolean {
         val scheme = uri.scheme?.lowercase() ?: return true
         if (scheme == "http" || scheme == "https") return false
+        if (scheme == "about" && uri.toString().equals("about:blank", true)) return false
         if (scheme == "mailto" || scheme == "tel") {
             val dialog = AlertDialog.Builder(this)
                 .setTitle("بازکردن برنامهٔ دیگر")
@@ -570,75 +786,18 @@ class MainActivity : Activity() {
         return true
     }
 
-    private fun submitAddress() {
-        val input = addressInput.text?.toString().orEmpty()
-        val resolved = try {
-            BrowserUrlResolver.resolve(input, storage.searchEngine())
-        } catch (error: Exception) {
-            addressInput.error = error.localizedMessage ?: "نشانی معتبر نیست."
-            return
-        }
-        hideKeyboard()
-        loadUrl(resolved)
-    }
-
     private fun renderCurrentTab() {
-        if (isMorePageVisible) {
-            showMorePage()
-            return
-        }
         val tab = currentTab() ?: return
-        contentFrame.removeAllViews()
-        if (tab.isHome) {
-            addressInput.setText("")
-            contentFrame.addView(buildHomeView(), FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            ))
-        } else {
-            (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
-            contentFrame.addView(tab.webView, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            ))
-            addressInput.setText(tab.url)
+        tabs.forEach { candidate ->
+            if (candidate.webView.parent === root) root.removeView(candidate.webView)
         }
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            progressTintList = ColorStateList.valueOf(accentBright)
-            progressBackgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
-            max = 100
-            progress = 0
-            visibility = if (!tab.isHome && tab.webView.progress < 100) View.VISIBLE else View.GONE
-        }
-        contentFrame.addView(progressBar, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP
-        ))
-        tabCountView.text = tabs.size.toString()
-        updateNavigationControls()
-        updateBookmarkState()
-        updateSecurityIndicator(if (tab.isHome) "" else tab.url)
+        updateActiveWebViewLayout()
+        persistSession()
+        pushBrowserState()
     }
 
     private fun updateSecurityIndicator(url: String) {
-        when (BrowserTransportSecurity.classify(url)) {
-            BrowserTransportSecurity.SECURE -> {
-                securityIndicator.text = "HTTPS"
-                securityIndicator.contentDescription = "اتصال رمزنگاری‌شدهٔ HTTPS"
-                securityIndicator.setTextColor(successGreen)
-                securityIndicator.visibility = View.VISIBLE
-            }
-            BrowserTransportSecurity.INSECURE -> {
-                securityIndicator.text = "HTTP"
-                securityIndicator.contentDescription = "اتصال ناامن HTTP؛ داده‌ها رمزنگاری نمی‌شوند"
-                securityIndicator.setTextColor(Color.rgb(255, 115, 115))
-                securityIndicator.visibility = View.VISIBLE
-            }
-            BrowserTransportSecurity.UNKNOWN -> {
-                securityIndicator.text = ""
-                securityIndicator.contentDescription = ""
-                securityIndicator.visibility = View.GONE
-            }
-        }
+        pushBrowserState()
     }
 
     private fun buildHomeView(): View {
@@ -654,15 +813,29 @@ class MainActivity : Activity() {
         }
         tab.isHome = false
         tab.url = url
+        tab.title = url
         tab.isLoaded = true
         tab.webView.loadUrl(url)
         renderCurrentTab()
         persistSession()
+        notifyChromeProgress(5, "در حال بارگذاری…")
     }
 
     private fun showHome() {
+        val configured = uiSettings.optString("homePage", "arazo://home").trim()
+        if (configured.isNotBlank() && !configured.equals("arazo://home", true)) {
+            runCatching { BrowserUrlResolver.resolve(configured, storage.searchEngine()) }
+                .onSuccess { loadUrl(it) }
+                .onFailure { toast("نشانی صفحهٔ خانه معتبر نیست.") }
+            return
+        }
         val tab = currentTab() ?: return
+        tab.webView.stopLoading()
         tab.isHome = true
+        tab.url = ""
+        tab.title = "صفحهٔ اصلی ARAZO"
+        tab.isLoaded = false
+        notifyChromeProgress(100, "آماده")
         renderCurrentTab()
     }
 
@@ -677,21 +850,11 @@ class MainActivity : Activity() {
     }
 
     private fun updateNavigationControls() {
-        val tab = currentTab() ?: return
-        tabCountView.text = tabs.size.toString()
-        if (tab.isHome) progressBar.visibility = View.GONE
-        backNavIcon.setTint(if (!tab.isHome && tab.webView.canGoBack()) accentBright else mutedText)
-        forwardNavIcon.setTint(if (!tab.isHome && tab.webView.canGoForward()) accentBright else mutedText)
-        homeNavIcon.setTint(if (tab.isHome) accentBright else softText)
-        updateBookmarkState()
+        pushBrowserState()
     }
 
     private fun updateBookmarkState() {
-        val tab = currentTab() ?: return
-        bookmarkButton.setFilled(!tab.isHome && storage.isBookmarked(tab.url))
-        bookmarkButton.setTint(
-            if (!tab.isHome && storage.isBookmarked(tab.url)) accentBright else mutedText
-        )
+        pushBrowserState()
     }
 
     private fun toggleBookmark() {
@@ -761,9 +924,25 @@ class MainActivity : Activity() {
         renderCurrentTab()
         currentTab()?.let { loadTabIfNeeded(it) }
         persistSession()
+        pushBrowserState()
     }
 
     private fun closeTab(id: Long) {
+        val index = tabs.indexOfFirst { it.id == id }
+        if (index < 0) return
+        if (uiSettings.optBoolean("tabCloseWarning", false) && tabs.size > 1) {
+            AlertDialog.Builder(this)
+                .setTitle("بستن برگه")
+                .setMessage("این برگه بسته شود؟")
+                .setPositiveButton("بستن") { _, _ -> closeTabImmediately(id) }
+                .setNegativeButton("انصراف", null)
+                .show()
+            return
+        }
+        closeTabImmediately(id)
+    }
+
+    private fun closeTabImmediately(id: Long) {
         val index = tabs.indexOfFirst { it.id == id }
         if (index < 0) return
         val removed = tabs.removeAt(index)
@@ -778,6 +957,7 @@ class MainActivity : Activity() {
         renderCurrentTab()
         currentTab()?.let { loadTabIfNeeded(it) }
         persistSession()
+        pushBrowserState()
     }
 
     private fun currentTab(): BrowserTab? = tabs.firstOrNull { it.id == currentTabId }
@@ -1231,8 +1411,7 @@ class MainActivity : Activity() {
         getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit()
             .putBoolean(HIDE_BOTTOM_BAR, hidden)
             .apply()
-        bottomBar.visibility = if (hidden || isMorePageVisible) View.GONE else View.VISIBLE
-        toast(if (hidden) "نوار پایین پس از بازگشت پنهان می‌شود." else "نوار پایین نمایش داده می‌شود.")
+        toast(if (hidden) "نوار پایین پنهان شد." else "نوار پایین نمایش داده می‌شود.")
     }
 
     private fun toggleDesktopMode() {
@@ -1301,18 +1480,33 @@ class MainActivity : Activity() {
     }
 
     private fun clearBrowsingData() {
-        storage.clearHistory()
-        tabs.forEach {
-            it.webView.clearHistory()
-            it.webView.clearCache(true)
-            it.webView.clearFormData()
+        val selected = currentTab()
+        tabs.filter { it !== selected }.forEach { tab ->
+            (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
+            runCatching { tab.webView.stopLoading() }
+            runCatching { tab.webView.destroy() }
         }
+        tabs.clear()
+        if (selected != null) {
+            selected.webView.clearHistory()
+            selected.webView.clearCache(true)
+            selected.webView.clearFormData()
+            selected.isHome = true
+            selected.isLoaded = false
+            selected.url = ""
+            selected.title = "صفحهٔ اصلی ARAZO"
+            tabs.add(selected)
+            currentTabId = selected.id
+        }
+        storage.clearHistory()
+        sessionStore.clear()
         CookieManager.getInstance().removeAllCookies {
             CookieManager.getInstance().flush()
         }
+        CookieManager.getInstance().flush()
         WebStorage.getInstance().deleteAllData()
-        toast("داده‌های مرور پاک شدند.")
-        if (currentTab()?.isHome == true) renderCurrentTab()
+        renderCurrentTab()
+        toast("داده‌های مرور پاک شدند؛ نشانک‌ها حفظ شدند.")
     }
 
     private fun showAboutDialog() {
@@ -1840,8 +2034,16 @@ class MainActivity : Activity() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        if (isMorePageVisible) {
-            closeMorePage()
+        if (settingsOverlayOpen && ::chromeView.isInitialized) {
+            chromeView.evaluateJavascript("window.handleAndroidBack && window.handleAndroidBack();", null)
+            settingsOverlayOpen = false
+            chromeView.overlayVisible = tabsOverlayOpen
+            return
+        }
+        if (tabsOverlayOpen && ::chromeView.isInitialized) {
+            chromeView.evaluateJavascript("window.handleAndroidBack && window.handleAndroidBack();", null)
+            tabsOverlayOpen = false
+            chromeView.overlayVisible = settingsOverlayOpen
             return
         }
         val tab = currentTab()
@@ -1869,10 +2071,16 @@ class MainActivity : Activity() {
         updateCancellation.cancel()
         updateProgressDialog?.dismiss()
         updateProgressDialog = null
+        if (::chromeView.isInitialized) {
+            (chromeView.parent as? ViewGroup)?.removeView(chromeView)
+            runCatching { chromeView.stopLoading() }
+            runCatching { chromeView.removeJavascriptInterface("NativeBrowser") }
+            runCatching { chromeView.destroy() }
+        }
         tabs.forEach { tab ->
             (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
-            tab.webView.stopLoading()
-            tab.webView.destroy()
+            runCatching { tab.webView.stopLoading() }
+            runCatching { tab.webView.destroy() }
         }
         tabs.clear()
         ioExecutor.shutdownNow()

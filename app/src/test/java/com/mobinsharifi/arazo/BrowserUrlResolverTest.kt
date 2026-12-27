@@ -45,6 +45,24 @@ class BrowserUrlResolverTest {
     }
 
     @Test
+    fun internalHomeRouteIsRecognized() {
+        assertEquals("arazo://home", BrowserUrlResolver.resolve("arazo://home"))
+    }
+
+    @Test
+    fun aboutBlankIsAllowedOnlyAsTheExplicitEmptyPage() {
+        assertEquals("about:blank", BrowserUrlResolver.resolve("about:blank"))
+    }
+
+    @Test
+    fun wikipediaIsAvailableAsASearchEngine() {
+        assertEquals(
+            "https://fa.wikipedia.org/w/index.php?search=hello+browser",
+            BrowserUrlResolver.resolve("hello browser", BrowserSearchEngine.WIKIPEDIA)
+        )
+    }
+
+    @Test
     fun unsupportedSchemesAreRejected() {
         assertThrows(IllegalArgumentException::class.java) {
             BrowserUrlResolver.resolve("javascript:alert(1)")
