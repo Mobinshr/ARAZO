@@ -30,6 +30,18 @@ internal class BrowserStorage(context: Context) {
 
     fun history(): List<BrowserEntry> = readEntries(KEY_HISTORY)
 
+    fun homeShortcuts(): List<BrowserEntry> = readEntries(KEY_HOME_SHORTCUTS)
+
+    fun addHomeShortcut(title: String, url: String) {
+        val current = homeShortcuts().filterNot { it.url == url }.toMutableList()
+        current.add(0, BrowserEntry(title.ifBlank { url }, url, System.currentTimeMillis()))
+        writeEntries(KEY_HOME_SHORTCUTS, current.take(MAX_HOME_SHORTCUTS))
+    }
+
+    fun removeHomeShortcut(url: String) {
+        writeEntries(KEY_HOME_SHORTCUTS, homeShortcuts().filterNot { it.url == url })
+    }
+
     fun isBookmarked(url: String): Boolean = bookmarks().any { it.url == url }
 
     fun addBookmark(title: String, url: String) {
@@ -99,7 +111,9 @@ internal class BrowserStorage(context: Context) {
         private const val KEY_SEARCH_ENGINE = "search_engine"
         private const val KEY_BOOKMARKS = "bookmarks"
         private const val KEY_HISTORY = "history"
+        private const val KEY_HOME_SHORTCUTS = "home_shortcuts"
         private const val MAX_BOOKMARKS = 300
         private const val MAX_HISTORY = 500
+        private const val MAX_HOME_SHORTCUTS = 16
     }
 }
