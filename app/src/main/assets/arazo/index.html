@@ -1322,7 +1322,7 @@ homeSearchInput.addEventListener('click',()=>beginSearch(homeSearchInput.value))
 homeShortcutGrid.addEventListener('click',e=>{const button=e.target.closest('.home-shortcut[data-url]');if(button)navigate(button.dataset.url);});
 $('#btnTabCount').addEventListener('click',e=>{e.stopPropagation();if(tabPanel.classList.contains('open'))closeTabPanel();else openTabPanel();});
 $('#btnMore').addEventListener('click',e=>{e.stopPropagation();if(morePanel.classList.contains('open'))closeMorePanel();else openMorePanel();});
-$('#btnHome').addEventListener('click',showHome);
+$('#btnHome').addEventListener('click',()=>runMoreAction(showHome));
 $('#btnRefresh').addEventListener('click',()=>runMoreAction(reloadTab));
 $('#btnAbout').addEventListener('click',()=>runMoreAction(()=>nativeCall('showAbout')));
 $('#btnBack').addEventListener('click',()=>runMoreAction(goBack));
