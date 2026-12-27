@@ -138,6 +138,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         storage = BrowserStorage(this)
+        restoreFaviconCache()
         sessionStore = BrowserSessionStore(this)
         uiSettingsStore = BrowserUiSettingsStore(this)
         uiSettings = JSONObject(uiSettingsStore.loadJson())
@@ -344,6 +345,33 @@ class MainActivity : Activity() {
         Uri.parse(raw).host?.removePrefix("www.")?.lowercase()?.takeIf { it.isNotBlank() }
     }.getOrNull()
 
+    private fun restoreFaviconCache() {
+        val raw = getSharedPreferences(FAVICON_PREFS, MODE_PRIVATE)
+            .getString(FAVICON_CACHE_KEY, null) ?: return
+        runCatching {
+            val stored = JSONObject(raw)
+            val keys = stored.keys()
+            while (keys.hasNext()) {
+                val host = keys.next()
+                val data = stored.optString(host)
+                if (host.isNotBlank() && data.startsWith("data:image/png;base64,")) {
+                    faviconCache[host] = data
+                }
+            }
+            while (faviconCache.size > MAX_CACHED_FAVICONS) {
+                faviconCache.remove(faviconCache.keys.firstOrNull() ?: break)
+            }
+        }
+    }
+
+    private fun persistFaviconCache() {
+        val stored = JSONObject()
+        faviconCache.forEach { (host, data) -> stored.put(host, data) }
+        getSharedPreferences(FAVICON_PREFS, MODE_PRIVATE).edit()
+            .putString(FAVICON_CACHE_KEY, stored.toString())
+            .apply()
+    }
+
     private fun encodeFavicon(bitmap: Bitmap): String? = runCatching {
         val scaled = Bitmap.createScaledBitmap(bitmap, FAVICON_SIZE_PX, FAVICON_SIZE_PX, true)
         val output = ByteArrayOutputStream()
@@ -363,6 +391,7 @@ class MainActivity : Activity() {
                 while (faviconCache.size > MAX_CACHED_FAVICONS) {
                     faviconCache.remove(faviconCache.keys.firstOrNull() ?: break)
                 }
+                persistFaviconCache()
             }
         }
         if (currentTabId == tab.id) pushBrowserState()
@@ -2398,5 +2427,7 @@ class MainActivity : Activity() {
         private const val FAVICON_SIZE_PX = 48
         private const val MAX_FAVICON_BYTES = 24 * 1024
         private const val MAX_CACHED_FAVICONS = 32
+        private const val FAVICON_PREFS = "arazo_favicon_cache"
+        private const val FAVICON_CACHE_KEY = "favicons_by_host"
     }
 }
