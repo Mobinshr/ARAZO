@@ -1200,7 +1200,8 @@ function beginSearch(initialValue=''){
   if(initialValue)addressInput.value=String(initialValue);
   searchMode=true;toolbar.classList.add('searching');app.classList.add('searching');
   closeMorePanel();closeTabPanel();syncOverlayState();
-  requestAnimationFrame(()=>{addressInput.focus();addressInput.setSelectionRange(addressInput.value.length,addressInput.value.length);});
+  addressInput.focus();
+  requestAnimationFrame(()=>{addressInput.setSelectionRange(addressInput.value.length,addressInput.value.length);});
 }
 function closeSearchMode(){
   if(!searchMode)return;
