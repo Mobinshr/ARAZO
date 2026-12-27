@@ -98,7 +98,7 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
 
             scenario.clickChrome("btnTabCount")
             assertTrue(scenario.awaitChromeSnapshot { it.optBoolean("tabsOpen") }.optBoolean("tabsOpen"))
-            scenario.evaluateChrome("document.querySelector('.tab-item')?.click(); 'selected'")
+            scenario.evaluateChrome("var item=document.querySelector('.tab-item'); if(item){item.click();} 'selected'")
             val selected = scenario.awaitChromeSnapshot {
                 it.optLong("activeId") == originalId && !it.optBoolean("tabsOpen")
             }
