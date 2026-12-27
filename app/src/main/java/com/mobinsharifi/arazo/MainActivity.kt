@@ -383,7 +383,7 @@ class MainActivity : Activity() {
         val safe = if (::uiSettingsStore.isInitialized) uiSettingsStore.saveJson(raw) else raw
         uiSettings = runCatching { JSONObject(safe) }.getOrDefault(JSONObject())
         val light = uiSettings.optString("theme", "dark") == "light"
-        background = Color.parseColor(if (light) "#f2f4fb" else "#080a14")
+        background = Color.parseColor(if (light) "#f2f4fb" else "#000000")
         panel = Color.parseColor(if (light) "#ffffff" else "#101427")
         panelRaised = Color.parseColor(if (light) "#eef1f9" else "#181d38")
         border = Color.parseColor(if (light) "#dce1ef" else "#333a5a")
@@ -412,6 +412,13 @@ class MainActivity : Activity() {
         tabs.forEach { tab ->
             tab.webView.settings.textZoom = zoom
             tab.webView.setBackgroundColor(background)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tab.webView.settings.forceDark = if (light) {
+                    WebSettings.FORCE_DARK_OFF
+                } else {
+                    WebSettings.FORCE_DARK_ON
+                }
+            }
         }
         val engine = runCatching {
             BrowserSearchEngine.valueOf(uiSettings.optString("searchEngine", "google").uppercase())
