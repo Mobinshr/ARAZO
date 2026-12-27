@@ -446,11 +446,13 @@ class MainActivity : Activity() {
         }
 
         @android.webkit.JavascriptInterface
-        fun setOverlayState(settingsVisible: Boolean, tabsVisible: Boolean) {
+        fun setOverlayState(settingsVisible: Boolean, tabsVisible: Boolean, homeVisible: Boolean) {
             mainHandler.post {
                 settingsOverlayOpen = settingsVisible
                 tabsOverlayOpen = tabsVisible
-                if (::chromeView.isInitialized) chromeView.overlayVisible = settingsVisible || tabsVisible
+                if (::chromeView.isInitialized) {
+                    chromeView.overlayVisible = settingsVisible || tabsVisible || homeVisible
+                }
             }
         }
 
