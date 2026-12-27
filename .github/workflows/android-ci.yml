@@ -86,7 +86,7 @@ jobs:
 
       - name: Upload Android API 29 diagnostics
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ARAZO-api29-diagnostics-${{ github.run_number }}
           path: |
@@ -99,7 +99,7 @@ jobs:
           retention-days: 7
 
       - name: Upload the exact unsigned release APK for signing
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ARAZO-${{ steps.version.outputs.version }}-unsigned-release
           path: app/build/outputs/apk/release/app-release-unsigned.apk
