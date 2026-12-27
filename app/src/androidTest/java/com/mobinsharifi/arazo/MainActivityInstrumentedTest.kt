@@ -131,6 +131,8 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
             assertTrue(initial.optBoolean("homeVisible"))
             assertTrue(initial.optBoolean("hasSettingsUi"))
             assertTrue(initial.optBoolean("hasFourDotMenu"))
+            assertTrue(initial.optBoolean("hasHomeSearch"))
+            assertEquals(4, initial.optInt("homeShortcutCount"))
             assertTrue(initial.optBoolean("hasAddressInput"))
             assertTrue(initial.optBoolean("hasTabControls"))
             assertEquals("google", initial.getJSONObject("settings").getString("searchEngine"))
