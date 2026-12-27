@@ -1958,116 +1958,97 @@ class MainActivity : Activity() {
         showPolishedDialog(dialog)
     }
 
-    private fun showAboutUpdateDialog(update: AppUpdate) {
+    internal fun buildUpdateDialogContent(update: AppUpdate): LinearLayout {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(18), dp(8), dp(18), dp(8))
+            setPadding(dp(18), dp(12), dp(18), dp(8))
+            tag = "arazo-flat-update-content"
         }
 
-        val hero = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(70, 58, 160), Color.rgb(39, 48, 105), panel)
+        fun addDivider() {
+            content.addView(View(this).apply {
+                tag = "arazo-update-divider"
+                setBackgroundColor(Color.argb(72, 255, 255, 255))
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
             ).apply {
-                cornerRadius = dp(21).toFloat()
-                setStroke(dp(1), Color.rgb(77, 80, 148))
-            }
+                topMargin = dp(11)
+                bottomMargin = dp(11)
+            })
         }
-        hero.addView(TextView(this).apply {
-            text = "نسخهٔ تازه آماده است"
-            textSize = 10.5f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(226, 222, 255))
-            background = rounded(Color.argb(42, 255, 255, 255), 20)
-            setPadding(dp(11), dp(5), dp(11), dp(5))
-        })
-        hero.addView(TextView(this).apply {
-            text = "به ARAZO جدید سلام کن"
+
+        content.addView(TextView(this).apply {
+            text = "به‌روزرسانی ARAZO"
             textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(Color.WHITE)
-            setPadding(0, dp(10), 0, dp(4))
+            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
         })
-        hero.addView(TextView(this).apply {
-            text = "نسخهٔ " + update.version + " برای نصب در دسترس است."
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(204, 208, 239))
-        })
-        content.addView(hero, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+
+        addDivider()
 
         val versions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(0, dp(13), 0, dp(12))
+            gravity = Gravity.CENTER_VERTICAL
         }
-        fun versionCard(label: String, version: String, highlighted: Boolean): View =
+        fun versionColumn(label: String, version: String, highlighted: Boolean): View =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
-                setPadding(dp(7), dp(10), dp(7), dp(10))
-                background = rounded(
-                    if (highlighted) Color.rgb(39, 49, 84) else panel,
-                    14,
-                    if (highlighted) accent else border
-                )
                 addView(TextView(this@MainActivity).apply {
                     text = label
-                    textSize = 9f
-                    setTextColor(mutedText)
+                    textSize = 10f
+                    setTextColor(Color.rgb(174, 177, 182))
+                    gravity = Gravity.CENTER
                 })
                 addView(TextView(this@MainActivity).apply {
                     text = version
-                    textSize = 15f
+                    textSize = 16f
                     typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(if (highlighted) accentBright else textColor)
+                    setTextColor(if (highlighted) Color.rgb(66, 133, 244) else Color.WHITE)
                     setPadding(0, dp(4), 0, 0)
+                    gravity = Gravity.CENTER
                 })
             }
-        versions.addView(versionCard("نسخهٔ فعلی", BuildConfig.VERSION_NAME, false),
-            LinearLayout.LayoutParams(0, dp(62), 1f).apply { rightMargin = dp(5) })
-        versions.addView(versionCard("نسخهٔ جدید", update.version, true),
-            LinearLayout.LayoutParams(0, dp(62), 1f).apply { leftMargin = dp(5) })
+        versions.addView(versionColumn("نسخهٔ فعلی", BuildConfig.VERSION_NAME, false),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        versions.addView(versionColumn("نسخهٔ جدید", update.version, true),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         content.addView(versions)
 
+        addDivider()
+
         content.addView(TextView(this).apply {
-            text = "تغییرات این نسخه"
-            textSize = 12f
+            text = "تغییرات"
+            textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(softText)
-            setPadding(dp(2), 0, dp(2), dp(8))
+            setTextColor(Color.WHITE)
+            gravity = Gravity.RIGHT
+            setPadding(0, 0, 0, dp(8))
         })
-        val notesCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(panel, 15, border)
-            setPadding(dp(13), dp(11), dp(13), dp(11))
-        }
         val notes = ScrollView(this).apply {
             overScrollMode = View.OVER_SCROLL_NEVER
+            isFillViewport = true
             addView(TextView(this@MainActivity).apply {
                 text = update.notes.ifBlank { "بهبودهای عملکرد و پایداری برنامه." }
                 textSize = 12f
-                setTextColor(textColor)
+                setTextColor(Color.rgb(225, 225, 225))
                 textDirection = View.TEXT_DIRECTION_FIRST_STRONG
                 gravity = Gravity.RIGHT
                 setLineSpacing(dp(3).toFloat(), 1f)
             })
         }
-        notesCard.addView(notes, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(125)
+        content.addView(notes, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(145)
         ))
-        content.addView(notesCard)
+        return content
+    }
 
+    private fun showAboutUpdateDialog(update: AppUpdate) {
+        val content = buildUpdateDialogContent(update)
         val alert = AlertDialog.Builder(this)
             .setView(content)
             .setPositiveButton("دانلود و نصب", null)
@@ -2077,14 +2058,15 @@ class MainActivity : Activity() {
             polishDialogWindow(alert)
             alert.getButton(AlertDialog.BUTTON_POSITIVE).apply {
                 setTextColor(Color.WHITE)
-                backgroundTintList = ColorStateList.valueOf(accent)
+                backgroundTintList = ColorStateList.valueOf(Color.rgb(66, 133, 244))
                 setOnClickListener {
                     alert.dismiss()
                     downloadAndInstallUpdate(update)
                 }
             }
             alert.getButton(AlertDialog.BUTTON_NEGATIVE).apply {
-                setTextColor(softText)
+                setTextColor(Color.rgb(205, 205, 205))
+                backgroundTintList = ColorStateList.valueOf(panel)
                 setOnClickListener {
                     getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit()
                         .putString(DEFERRED_UPDATE_VERSION, update.version).apply()
