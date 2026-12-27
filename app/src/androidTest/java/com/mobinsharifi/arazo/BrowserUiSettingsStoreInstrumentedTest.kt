@@ -35,7 +35,7 @@ class BrowserUiSettingsStoreInstrumentedTest : BrowserInstrumentedTestBase() {
     }
 
     @Test
-    fun legacyBottomBarPreferenceNeverHidesTheBrowserStatusStrip() {
+    fun legacyBottomBarPreferenceDoesNotControlHtmlFooterVisibility() {
         legacyUiPrefs.edit().putBoolean("hide_bottom_bar", true).commit()
         browserDataPrefs.edit().putString("search_engine", BrowserSearchEngine.BING.name).commit()
 
