@@ -44,6 +44,7 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
             assertEquals(1, snapshot.tabsCount())
             assertEquals("dark", snapshot.getJSONObject("settings").getString("theme"))
             assertFalse(snapshot.optBoolean("hasSettingsUi"))
+            assertTrue(snapshot.optBoolean("animationsDisabled"))
             assertTrue(snapshot.optBoolean("hasAddressInput"))
             assertTrue(snapshot.optBoolean("hasTabControls"))
             assertTrue(snapshot.getJSONObject("viewport").getDouble("width") > 0.0)
