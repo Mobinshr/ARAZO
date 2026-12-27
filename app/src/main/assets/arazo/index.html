@@ -632,7 +632,7 @@ html[data-theme="light"] #btnTabCount{border-color:#5f6368;color:#202124}
 }
 .toolbar.searching .address-wrap .lock{display:grid;color:#4285f4}
 .toolbar.searching #addressInput{
-  direction:auto;text-align:start;font-size:15px;caret-color:#4285f4;
+  text-align:start;font-size:15px;caret-color:#4285f4;
 }
 .toolbar.searching .search-submit{
   display:grid!important;width:34px;height:40px;min-width:34px;color:#eee;
@@ -731,6 +731,8 @@ html[data-theme="light"] #btnTabCount{border-color:#5f6368;color:#202124}
 .menu-divider{height:1px;min-height:1px;background:#4a4b4d;margin:9px 0 10px}
 .menu-toggle{direction:ltr;gap:12px;min-height:46px;height:46px}
 .menu-toggle .menu-label{direction:rtl;text-align:right}
+#btnDesktop{min-height:58px;height:58px}
+#btnDesktop .menu-label{white-space:normal;line-height:1.45;max-width:92px}
 .menu-toggle>svg{margin-left:0}
 .menu-switch{
   width:36px;height:20px;min-width:36px;border-radius:99px;
@@ -831,7 +833,7 @@ body.show-statusbar .statusbar{display:flex!important}
       <span class="lock" id="lockIcon" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
       </span>
-      <input id="addressInput" type="text" placeholder="جستجو یا وارد کردن URL" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+      <input id="addressInput" dir="auto" type="text" placeholder="جستجو یا وارد کردن URL" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
       <span class="address-badge" id="addressBadge">ARAZO</span>
     </div>
     <button class="icon-btn search-submit" id="btnSearchSubmit" title="جستجو" aria-label="جستجو" type="button">
