@@ -109,6 +109,7 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
             val originalId = initial.getLong("activeId")
 
             scenario.clickChrome("btnMore")
+            scenario.clickChrome("btnToolbox")
             scenario.clickChrome("btnNewTab")
             val second = scenario.awaitTabCount(2)
             val secondId = second.getLong("activeId")
@@ -125,6 +126,33 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
         }
     }
 
+
+    @Test
+    fun huaweiStyleSearchEditorDoesNotShowHistorySuggestions() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val home = scenario.awaitChromeSnapshot()
+            assertTrue(home.optBoolean("hasGoogleHomeLogo"))
+            assertTrue(home.optBoolean("hasHuaweiMenu"))
+            assertEquals(0, home.optInt("homeShortcutCount"))
+            assertFalse(home.optBoolean("hasSearchSuggestions"))
+
+            scenario.clickChrome("homeSearchInput")
+            val editor = scenario.awaitChromeSnapshot { it.optBoolean("searchMode") }
+            assertTrue(editor.optBoolean("searchMode"))
+            assertFalse(editor.optBoolean("hasSearchSuggestions"))
+
+            scenario.evaluateChrome("window.handleAndroidBack && window.handleAndroidBack(); 'closed'")
+            val restored = scenario.awaitChromeSnapshot { !it.optBoolean("searchMode") }
+            assertFalse(restored.optBoolean("searchMode"))
+
+            scenario.clickChrome("btnMore")
+            val menu = scenario.awaitChromeSnapshot { it.optBoolean("moreOpen") }
+            assertTrue(menu.optBoolean("moreOpen"))
+            assertTrue(menu.optBoolean("hasHuaweiMenu"))
+            assertTrue(menu.optInt("menuActionCount") >= 10)
+        }
+    }
+
     @Test
     fun homepageKeepsCoreBrowserControlsWithoutEmbeddedSettings() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -133,7 +161,10 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
             assertTrue(initial.optBoolean("hasSettingsUi"))
             assertTrue(initial.optBoolean("hasFourDotMenu"))
             assertTrue(initial.optBoolean("hasHomeSearch"))
-            assertEquals(4, initial.optInt("homeShortcutCount"))
+            assertEquals(0, initial.optInt("homeShortcutCount"))
+            assertTrue(initial.optBoolean("hasGoogleHomeLogo"))
+            assertTrue(initial.optBoolean("hasHuaweiMenu"))
+            assertFalse(initial.optBoolean("hasSearchSuggestions"))
             assertTrue(initial.optBoolean("hasAddressInput"))
             assertTrue(initial.optBoolean("hasTabControls"))
             assertEquals("google", initial.getJSONObject("settings").getString("searchEngine"))
