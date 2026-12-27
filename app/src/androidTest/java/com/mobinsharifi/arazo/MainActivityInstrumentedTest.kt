@@ -43,7 +43,9 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
             assertTrue(snapshot.optBoolean("ready"))
             assertEquals(1, snapshot.tabsCount())
             assertEquals("dark", snapshot.getJSONObject("settings").getString("theme"))
-            assertFalse(snapshot.optBoolean("hasSettingsUi"))
+            assertTrue(snapshot.optBoolean("hasSettingsUi"))
+            assertTrue(snapshot.optBoolean("hasFourDotMenu"))
+            assertFalse(snapshot.optBoolean("settingsOpen"))
             assertTrue(snapshot.optBoolean("animationsDisabled"))
             assertTrue(snapshot.optBoolean("hasAddressInput"))
             assertTrue(snapshot.optBoolean("hasTabControls"))
@@ -66,22 +68,36 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
     }
 
     @Test
-    fun htmlChromeHasNoSettingsPanelAndThemeTogglePersistsAcrossActivityRecreation() {
+    fun settingsPanelOpensAndPersistsThemeAndSearchEngineAcrossRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val initial = scenario.awaitChromeSnapshot()
-            assertFalse(initial.optBoolean("hasSettingsUi"))
+            assertTrue(initial.optBoolean("hasSettingsUi"))
             assertTrue(initial.optBoolean("hasAddressInput"))
 
-            scenario.clickChrome("btnTheme")
-            val changed = scenario.awaitChromeSnapshot {
+            scenario.clickChrome("btnMore")
+            assertTrue(scenario.awaitChromeSnapshot { it.optBoolean("moreOpen") }.optBoolean("moreOpen"))
+            scenario.clickChrome("btnSettings")
+            val opened = scenario.awaitChromeSnapshot { it.optBoolean("settingsOpen") }
+            assertTrue(opened.optBoolean("settingsOpen"))
+
+            scenario.evaluateChrome("var e=document.querySelector('#settingTheme');e.value='light';e.dispatchEvent(new Event('change',{bubbles:true}));'theme'")
+            val themeChanged = scenario.awaitChromeSnapshot {
                 it.getJSONObject("settings").optString("theme") == "light"
             }
-            assertEquals("light", changed.getJSONObject("settings").getString("theme"))
+            assertEquals("light", themeChanged.getJSONObject("settings").getString("theme"))
 
+            scenario.evaluateChrome("var e=document.querySelector('#settingSearchEngine');e.value='bing';e.dispatchEvent(new Event('change',{bubbles:true}));'search'")
+            val searchChanged = scenario.awaitChromeSnapshot {
+                it.getJSONObject("settings").optString("searchEngine") == "bing"
+            }
+            assertEquals("bing", searchChanged.getJSONObject("settings").getString("searchEngine"))
+
+            scenario.clickChrome("settingsDone")
             scenario.recreate()
             val restored = scenario.awaitChromeSnapshot()
             assertEquals("light", restored.getJSONObject("settings").getString("theme"))
-            assertFalse(restored.optBoolean("hasSettingsUi"))
+            assertEquals("bing", restored.getJSONObject("settings").getString("searchEngine"))
+            assertFalse(restored.optBoolean("settingsOpen"))
         }
     }
 
@@ -112,7 +128,8 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val initial = scenario.awaitChromeSnapshot()
             assertTrue(initial.optBoolean("homeVisible"))
-            assertFalse(initial.optBoolean("hasSettingsUi"))
+            assertTrue(initial.optBoolean("hasSettingsUi"))
+            assertTrue(initial.optBoolean("hasFourDotMenu"))
             assertTrue(initial.optBoolean("hasAddressInput"))
             assertTrue(initial.optBoolean("hasTabControls"))
             assertEquals("google", initial.getJSONObject("settings").getString("searchEngine"))
