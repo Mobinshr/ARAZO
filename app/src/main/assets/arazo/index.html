@@ -826,7 +826,8 @@ function setProgress(percent,status){const n=Math.max(0,Math.min(100,Number(perc
 function finishProgress(status='آماده'){setProgress(100,status);setTimeout(()=>{progressEl.style.width='0%';},220);}
 function toast(msg){toastEl.textContent=String(msg||'');toastEl.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove('show'),2200);}
 function syncOverlayState(){
-  nativeCall('setOverlayState',settingsOverlay.classList.contains('open'),morePanel.classList.contains('open')||tabPanel.classList.contains('open'));
+  const homeVisible=home.style.display!=='none';
+  nativeCall('setOverlayState',settingsOverlay.classList.contains('open'),morePanel.classList.contains('open')||tabPanel.classList.contains('open'),homeVisible);
 }
 function closeMorePanel(){
   morePanel.classList.remove('open');
@@ -909,7 +910,7 @@ function handleAndroidBack(){
 }
 function syncViewportBounds(){const r=viewport.getBoundingClientRect();nativeCall('setViewportBounds',r.left,r.top,r.width,r.height);}
 function scheduleViewportSync(){clearTimeout(viewportTimer);viewportTimer=setTimeout(syncViewportBounds,40);}
-function nativeState(json){try{const data=typeof json==='string'?JSON.parse(json):json;state.tabs.clear();(data.tabs||[]).forEach(t=>state.tabs.set(Number(t.id),{...t,id:Number(t.id)}));state.activeId=Number(data.activeId);state.canGoBack=!!data.canGoBack;state.canGoForward=!!data.canGoForward;state.isBookmarked=!!data.isBookmarked;const tab=currentTab();home.style.display=tab&&tab.isHome?'flex':'none';updateAddress();updateNavButtons();renderTabs();}catch(e){console.warn('[ARAZO] state sync error',e);}}
+function nativeState(json){try{const data=typeof json==='string'?JSON.parse(json):json;state.tabs.clear();(data.tabs||[]).forEach(t=>state.tabs.set(Number(t.id),{...t,id:Number(t.id)}));state.activeId=Number(data.activeId);state.canGoBack=!!data.canGoBack;state.canGoForward=!!data.canGoForward;state.isBookmarked=!!data.isBookmarked;const tab=currentTab();home.style.display=tab&&tab.isHome?'flex':'none';updateAddress();updateNavButtons();renderTabs();syncOverlayState();}catch(e){console.warn('[ARAZO] state sync error',e);}}
 function nativeProgress(percent,status){setProgress(percent,status);}
 function nativeToast(message){toast(message);}
 addressInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();navigate(addressInput.value);}});
