@@ -218,7 +218,7 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
                 }
             }
             assertTrue("$name icon should render visible pixels", maxX >= minX && maxY >= minY)
-            assertTrue("$name icon must stay inside its view", minX >= 0 && minY >= 0 && maxX < viewSize && maxY < viewSize)
+            assertTrue("$name icon must not touch or cross the view edge", minX > 0 && minY > 0 && maxX < viewSize - 1 && maxY < viewSize - 1)
             if (name == "tabs" || name == "settings" || name == "more") {
                 assertTrue(
                     "$name icon should occupy its intended dp-sized footprint",
