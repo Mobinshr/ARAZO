@@ -525,60 +525,382 @@ html,body{background:transparent;}
 .counter-hidden::before{content:'▢';font-size:18px;line-height:1}
 /* Static chrome avoids perpetual WebView frame callbacks in Android instrumentation. */
 *,*::before,*::after{animation:none!important;transition:none!important;}
+
+
+
+/* ============================================================
+   HUAWEI BROWSER VISUAL LANGUAGE
+============================================================ */
+:root{
+  --bg:#000000;
+  --surface:#000000;
+  --surface-2:#000000;
+  --surface-3:#202124;
+  --border:rgba(255,255,255,.14);
+  --border-strong:#d9d9d9;
+  --text:#eeeeee;
+  --text-dim:#9b9b9b;
+  --accent-1:#4285f4;
+  --accent-2:#4285f4;
+  --accent-3:#4285f4;
+  --grad:linear-gradient(90deg,#4285f4,#4285f4);
+  --shadow:0 12px 32px rgba(0,0,0,.48);
+}
+html,body{background:#000!important;color:#eee}
+body{font-family:Roboto,Arial,system-ui,sans-serif;transition:none}
+.app{background:#000!important;overflow:hidden}
+.toolbar{
+  direction:ltr;display:flex;align-items:center;gap:9px;
+  min-height:52px;height:52px;padding:4px 14px;
+  background:#000;border:0;box-shadow:none;z-index:200;
+}
+.toolbar .icon-btn{
+  width:32px;height:42px;min-width:32px;border:0;border-radius:4px;
+  padding:0;background:transparent;color:#e8e8e8;box-shadow:none;
+}
+.toolbar .icon-btn svg{width:26px;height:26px}
+#btnMore{color:#e6e6e6}
+#btnMore svg{width:25px;height:25px}
+#btnTabCount{
+  width:19px;height:19px;min-width:19px;margin:0 8px 0 1px;
+  border:2px solid #d5d5d5;border-radius:6px;color:#e9e9e9;
+}
+#btnTabCount .tab-count-num{font-size:12px;font-weight:600;line-height:1}
+#btnHome{margin-left:auto;color:#e8e8e8}
+#btnHome svg{width:28px;height:28px}
+.address-wrap{
+  flex:1;min-width:0;height:39px;padding:0 10px;gap:8px;
+  border:2px solid #d5d5d5;border-radius:999px;
+  background:transparent;box-shadow:none;
+}
+.address-wrap:focus-within{border-color:#f1f1f1;background:transparent;box-shadow:none}
+.address-wrap .lock{display:none}
+#addressInput{
+  width:100%;font-size:14px;font-weight:400;color:#e7e7e7;
+  direction:ltr;text-align:left;background:transparent;
+}
+#addressInput::placeholder{direction:rtl;text-align:right;color:#9b9b9b}
+.address-badge{display:none!important}
+.toolbar.home-mode .address-wrap{display:none}
+.toolbar.home-mode #btnHome{display:grid}
+.search-submit{display:none!important}
+.toolbar.searching{gap:10px;padding:4px 14px}
+.toolbar.searching #btnMore,
+.toolbar.searching #btnTabCount,
+.toolbar.searching #btnHome{display:none!important}
+.toolbar.searching .address-wrap{
+  display:flex;flex:1;height:41px;border-width:2px;border-color:#e6e6e6;
+  border-radius:999px;padding:0 12px;background:transparent;
+}
+.toolbar.searching .address-wrap .lock{display:grid;color:#4285f4}
+.toolbar.searching #addressInput{
+  direction:auto;text-align:start;font-size:15px;caret-color:#4285f4;
+}
+.toolbar.searching .search-submit{
+  display:grid!important;width:34px;height:40px;min-width:34px;color:#eee;
+}
+.toolbar.searching .search-submit svg{width:27px;height:27px}
+.app.searching .home-content{visibility:hidden}
+.app.searching .page-loading{display:none!important}
+.tab-count-btn{color:#eee}
+.counter-hidden .tab-count-num{display:grid!important}
+
+/* Home screen: pure black canvas, centered Google wordmark and one search field. */
+.home{
+  display:flex;align-items:flex-start;justify-content:center;
+  padding:104px 22px 24px;overflow:auto;background:#000!important;
+}
+.home-content{
+  width:min(315px,100%);margin:0 auto;display:flex;flex-direction:column;
+  align-items:center;gap:0;
+}
+.home-brand{display:flex;align-items:center;justify-content:center;margin:0 0 23px;gap:0}
+.google-wordmark{
+  display:flex;align-items:center;justify-content:center;direction:ltr;
+  font-family:Arial,Roboto,sans-serif;font-size:47px;font-weight:500;
+  letter-spacing:-2.3px;line-height:1;color:#fff;white-space:nowrap;
+}
+.google-blue{color:#4285f4}.google-red{color:#ea4335}
+.google-yellow{color:#fbbc05}.google-green{color:#34a853}
+.home-logo,.home-brand h1,.home-brand p{display:none!important}
+.home-search{
+  width:100%;height:41px;min-height:41px;padding:0 10px;
+  display:flex;align-items:center;gap:10px;direction:rtl;
+  border:2px solid #e0e0e0;border-radius:999px;
+  background:transparent;box-shadow:none;
+}
+.home-search:focus-within{border-color:#fff;box-shadow:none;background:transparent}
+#homeSearchInput{
+  flex:1;min-width:0;height:100%;padding:0 2px;
+  font-size:15px;font-weight:400;color:#e7e7e7;
+  direction:rtl;text-align:right;cursor:text;
+}
+#homeSearchInput::placeholder{color:#9a9a9a;opacity:1}
+.home-scan,.home-search-icon{
+  width:25px;height:25px;min-width:25px;display:grid;place-items:center;
+  border:0;background:transparent;color:#a8a8a8;padding:0;
+}
+.home-scan svg,.home-search-icon svg{width:22px;height:22px}
+.home-search-icon{color:#a7a7a7}
+.home-shortcut-grid{
+  display:none;grid-template-columns:repeat(4,minmax(0,1fr));
+  width:100%;gap:10px;margin-top:22px;
+}
+.home-shortcut-grid:not(:empty){display:grid}
+.home-shortcut{
+  min-width:0;min-height:68px;border:1px solid #292929;border-radius:12px;
+  background:#151515;color:#eee;display:flex;align-items:center;
+  flex-direction:column;justify-content:center;gap:5px;font:inherit;
+}
+.home-shortcut-icon{font-size:17px;color:#4285f4}
+.home-shortcut strong{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+
+/* Huawei-style left-side menu. */
+.more-panel{
+  position:absolute;top:8px;bottom:8px;left:20px;right:auto;
+  width:min(65vw,260px);max-height:none;height:auto;
+  display:none;overflow-y:auto;overscroll-behavior:contain;
+  padding:10px 20px 12px;background:#202124;color:#f1f1f1;
+  border:0;border-radius:27px;box-shadow:0 8px 26px rgba(0,0,0,.42);
+  z-index:600;backdrop-filter:none;
+}
+.more-panel.open{display:flex;flex-direction:column}
+.menu-top-actions{
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;height:45px;padding:0 3px;margin:0 0 9px;
+}
+.menu-top-button{
+  width:38px;height:40px;border:0;border-radius:50%;
+  display:grid;place-items:center;background:transparent;color:#85878a;
+}
+.menu-top-button svg{width:24px;height:24px}
+.menu-top-button:active{background:#303134;color:#f3f3f3}
+.menu-section{display:flex;flex-direction:column;gap:0}
+.menu-page-actions{margin-top:0}
+.menu-row{
+  width:100%;min-height:44px;height:44px;padding:0 2px;
+  display:flex;align-items:center;gap:12px;direction:rtl;
+  background:transparent;border:0;border-radius:0;color:#ededed;
+  font-family:inherit;font-size:14px;font-weight:400;text-align:right;
+  cursor:pointer;flex-shrink:0;
+}
+.menu-row svg{width:22px;height:22px;min-width:22px;color:#a6a8ab}
+.menu-row .menu-label{flex:1;min-width:0;text-align:right;white-space:nowrap}
+.menu-row:active:not(:disabled){background:rgba(255,255,255,.055)}
+.menu-row:disabled{color:#77797c;cursor:default;opacity:.62}
+.menu-row:disabled svg{color:#77797c}
+.menu-divider{height:1px;min-height:1px;background:#4a4b4d;margin:9px 0 10px}
+.menu-toggle{direction:ltr;gap:12px;min-height:46px;height:46px}
+.menu-toggle .menu-label{direction:rtl;text-align:right}
+.menu-toggle>svg{margin-left:0}
+.menu-switch{
+  width:36px;height:20px;min-width:36px;border-radius:99px;
+  position:relative;background:#58595c;display:inline-block;
+}
+.menu-switch:after{
+  content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;
+  border-radius:50%;background:#c9cacc;transition:transform .16s ease,background .16s ease;
+}
+.menu-toggle[aria-pressed="true"] .menu-switch{background:#85878a}
+.menu-toggle[aria-pressed="true"] .menu-switch:after{
+  transform:translateX(16px);background:#f4f4f4;
+}
+.menu-chevron{width:17px!important;height:17px!important;min-width:17px!important;transform:rotate(180deg)}
+.toolbox-submenu{
+  display:flex;flex-direction:column;gap:3px;padding:3px 4px 8px 32px;
+}
+.toolbox-submenu[hidden]{display:none}
+.toolbox-action{
+  min-height:37px;padding:0 10px;border:0;border-radius:7px;
+  background:#292a2d;color:#d4d4d4;text-align:right;
+  font:inherit;font-size:12px;
+}
+.menu-bottom-actions{margin-top:2px}
+.login-divider{margin-top:10px}
+.menu-login{
+  display:flex;align-items:center;gap:11px;width:100%;min-height:45px;
+  padding:0 2px;border:0;background:transparent;color:#737579;
+  text-align:right;font:inherit;font-size:12px;flex-shrink:0;
+}
+.menu-login svg{width:26px;height:26px;color:#505256}
+.menu-login:disabled{opacity:.9}
+
+/* Search editing deliberately has no history or autocomplete suggestion panel. */
+#addressInput,#homeSearchInput{-webkit-autofill:off}
+.search-suggestions,.history-suggestions,#searchSuggestions{display:none!important}
+
+/* Huawei loading treatment shown above the native page while WebView navigates. */
+.progress{
+  top:0;left:0;height:2px;background:#2e7dff;border-radius:0;
+  box-shadow:none;z-index:120;
+}
+.page-loading{
+  position:absolute;inset:0;z-index:90;display:none;
+  flex-direction:column;align-items:center;justify-content:flex-start;
+  padding:74px 22px 24px;background:#000;color:#777;
+}
+.page-loading.visible{display:flex}
+.loading-spinner{
+  width:86px;height:86px;border-radius:50%;background:#001020;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.loading-spinner span{
+  width:7px;height:7px;border-radius:50%;background:#1684ff;display:block;
+}
+.page-loading p{
+  margin-top:76px;text-align:center;color:#777;font-size:14px;
+  line-height:1.7;font-weight:400;
+}
+.statusbar{display:none!important}
+
+/* Keep retained dialogs and tab controls within the same monochrome palette. */
+.tab-panel,.settings-modal{background:#202124;color:#eee;border-color:#45464a}
+.tab-panel-head,.settings-head{border-color:#45464a}
+.tab-item,.settings-group{background:#292a2d;border-color:#414246}
+.tab-item.active{border-color:#4285f4;box-shadow:none}
+.settings-control{background:#292a2d;color:#eee;border-color:#555}
+.settings-group-title,.settings-control:focus,.zoom-value{color:#8ab4f8}
+.settings-done{background:#4285f4;border-color:#4285f4}
+#btnStar.bookmarked{color:#8ab4f8;background:transparent}
+@media(max-width:380px){
+  .toolbar{padding-left:9px;padding-right:9px;gap:7px}
+  .home{padding-top:100px}
+  .google-wordmark{font-size:44px}
+  .more-panel{left:15px;width:68vw;padding-left:17px;padding-right:17px}
+  .menu-row{font-size:13px}
+}
+
 </style>
 </head>
 <body>
 
 <div class="app" id="app">
 
-  <!-- ================= TOOLBAR ================= -->
-  <div class="toolbar">
-    <button class="icon-btn" id="btnBack" title="بازگشت" aria-label="بازگشت">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-    </button>
-    <button class="icon-btn" id="btnForward" title="جلو" aria-label="جلو">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
-    </button>
-    <div class="address-wrap">
-      <span class="lock" id="lockIcon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-      </span>
-      <input id="addressInput" type="text" placeholder="جستجو یا وارد کردن آدرس..." autocomplete="off" spellcheck="false">
-      <span class="address-badge" id="addressBadge">ARAZO</span>
-    </div>
-    <button class="icon-btn" id="btnStar" title="افزودن به نشانک‌ها" aria-label="نشانک">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg>
-    </button>
-    <button class="icon-btn tab-count-btn" id="btnTabCount" title="مدیریت تب‌ها" aria-label="مدیریت تب‌ها">
-      <span class="tab-count-num" id="tabCountNum">1</span>
-    </button>
-    <button class="icon-btn" id="btnMore" title="ابزارها و تنظیمات" aria-label="ابزارها و تنظیمات">
+  <!-- ================= HUAWEI-STYLE TOOLBAR ================= -->
+  <div class="toolbar home-mode" id="toolbar" dir="ltr">
+    <button class="icon-btn" id="btnMore" title="ابزارها و تنظیمات" aria-label="ابزارها و تنظیمات" type="button">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <circle cx="7" cy="7" r="2"/><circle cx="17" cy="7" r="2"/>
         <circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>
       </svg>
     </button>
+    <button class="icon-btn tab-count-btn" id="btnTabCount" title="برگه‌های باز" aria-label="برگه‌های باز" type="button">
+      <span class="tab-count-num" id="tabCountNum">1</span>
+    </button>
+    <div class="address-wrap" id="addressWrap">
+      <span class="lock" id="lockIcon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      </span>
+      <input id="addressInput" type="text" placeholder="جستجو یا وارد کردن URL" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+      <span class="address-badge" id="addressBadge">ARAZO</span>
+    </div>
+    <button class="icon-btn search-submit" id="btnSearchSubmit" title="جستجو" aria-label="جستجو" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+    <button class="icon-btn" id="btnHome" title="صفحهٔ اصلی" aria-label="صفحهٔ اصلی" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7"/><path d="M5 9.5V21h14V9.5"/></svg>
+    </button>
   </div>
 
-  <!-- ================= FOUR-DOT MENU ================= -->
+  <!-- ================= HUAWEI-STYLE FOUR-DOT MENU ================= -->
   <div class="more-panel" id="morePanel" aria-hidden="true">
-    <div class="more-panel-head">
-      <strong>ابزارهای ARAZO</strong>
-      <span>میانبرها و تنظیمات مرورگر</span>
+    <div class="menu-top-actions" dir="ltr">
+      <button class="menu-top-button" id="btnRefresh" type="button" aria-label="بارگذاری مجدد" title="بارگذاری مجدد">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0 2 5"/><path d="M20 4v7h-7"/></svg>
+      </button>
+      <button class="menu-top-button" id="btnAbout" type="button" aria-label="درباره" title="درباره">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01" stroke-linecap="round"/></svg>
+      </button>
+      <button class="menu-top-button" id="btnBack" type="button" aria-label="بازگشت" title="بازگشت">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+      </button>
+      <button class="menu-top-button" id="btnForward" type="button" aria-label="جلو" title="جلو">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
     </div>
-    <div class="more-grid">
-      <button class="more-action" id="btnNewTab" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>تب جدید</span></button>
-      <button class="more-action" id="btnHome" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span>صفحهٔ اصلی</span></button>
-      <button class="more-action" id="btnRefresh" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>بارگذاری مجدد</span></button>
-      <button class="more-action" id="btnTheme" type="button"><svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span id="themeActionLabel">پوسته روشن</span></button>
-      <button class="more-action" id="btnDesktop" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>نمایش دسکتاپ</span></button>
-      <button class="more-action" id="btnQuickBookmarks" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 4h12v17l-6-4-6 4z"/></svg><span>نشانک‌ها</span></button>
-      <button class="more-action" id="btnQuickHistory" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>تاریخچه</span></button>
-      <button class="more-action" id="btnClearData" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg><span>پاک‌سازی داده‌ها</span></button>
-      <button class="more-action" id="btnSettings" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.1h-2.6v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-1.8-1.8.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6.4v-2.6h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 1.8-1.8.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.1H15v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.8 1.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v2.6h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>تنظیمات</span></button>
-      <button class="more-action" id="btnCheckUpdates" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 9a7 7 0 0 1 12-2l2 5M4 12l2 5a7 7 0 0 0 12-2"/></svg><span>به‌روزرسانی</span></button>
-      <button class="more-action" id="btnAbout" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>دربارهٔ ARAZO</span></button>
+
+    <div class="menu-section menu-page-actions">
+      <button class="menu-row requires-page" id="btnStar" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg>
+        <span class="menu-label">افزودن به نشانک‌ها</span>
+      </button>
+      <button class="menu-row requires-page" id="btnAddHome" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="13" height="18" rx="2"/><path d="M19 14v7M15.5 17.5h7"/></svg>
+        <span class="menu-label">افزودن به صفحهٔ اصلی</span>
+      </button>
+      <button class="menu-row requires-page" id="btnFindPage" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h4"/><circle cx="16.5" cy="16.5" r="2.5"/><path d="m18.3 18.3 2 2"/></svg>
+        <span class="menu-label">پیدا کردن در صفحه</span>
+      </button>
+      <button class="menu-row requires-page" id="btnTranslate" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h12M9 3v2c0 5-2 8-5 10M5 9c1.5 2.5 3.5 4.2 6 5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><path d="m15 18 2-4 2 4M15.8 16.5h2.4"/></svg>
+        <span class="menu-label">ترجمه</span>
+      </button>
+      <button class="menu-row requires-page" id="btnShare" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/></svg>
+        <span class="menu-label">اشتراک‌گذاری</span>
+      </button>
     </div>
+
+    <div class="menu-divider"></div>
+
+    <div class="menu-section">
+      <button class="menu-row" id="btnQuickBookmarks" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v17l-6-4-6 4z"/><circle cx="18" cy="18" r="4"/><path d="M18 16v2l1.2.8"/></svg>
+        <span class="menu-label">نشانک‌ها و تاریخچه</span>
+      </button>
+      <button class="menu-row" id="btnDownloads" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>
+        <span class="menu-label">دانلودها</span>
+      </button>
+      <button class="menu-row" id="btnToolbox" type="button" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M10 12v2h4v-2"/></svg>
+        <span class="menu-label">جعبه‌ابزار</span>
+        <svg class="menu-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+      <div class="toolbox-submenu" id="toolboxSubmenu" hidden>
+        <button class="toolbox-action" id="btnNewTab" type="button">تب جدید</button>
+        <button class="toolbox-action" id="btnClearData" type="button">پاک‌سازی داده‌های مرور</button>
+        <button class="toolbox-action" id="btnCheckUpdates" type="button">بررسی به‌روزرسانی</button>
+      </div>
+    </div>
+
+    <div class="menu-divider"></div>
+
+    <div class="menu-section menu-toggles">
+      <button class="menu-row menu-toggle" id="btnPrivate" type="button" aria-pressed="false">
+        <span class="menu-switch" aria-hidden="true"></span>
+        <span class="menu-label">حالت خصوصی</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18l-2-4H5zM4 10l-1 9h18l-1-9M8 10l1-4m6 4-1-4"/><circle cx="8" cy="15" r="2"/><circle cx="16" cy="15" r="2"/></svg>
+      </button>
+      <button class="menu-row menu-toggle" id="btnTheme" type="button" aria-pressed="true">
+        <span class="menu-switch" aria-hidden="true"></span>
+        <span class="menu-label">حالت شب</span>
+        <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <button class="menu-row menu-toggle" id="btnDesktop" type="button" aria-pressed="false">
+        <span class="menu-switch" aria-hidden="true"></span>
+        <span class="menu-label">نسخهٔ دسکتاپ سایت</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>
+      </button>
+    </div>
+
+    <div class="menu-section menu-bottom-actions">
+      <button class="menu-row" id="btnSettings" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.1h-2.6v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-1.8-1.8.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H6.4v-2.6h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1 1.8-1.8.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.1H15v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.8 1.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v2.6h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        <span class="menu-label">تنظیمات</span>
+      </button>
+      <button class="menu-row" id="btnExit" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10"/><path d="M5.2 5.2a9 9 0 1 0 13.6 0"/></svg>
+        <span class="menu-label">خروج</span>
+      </button>
+    </div>
+
+    <div class="menu-divider login-divider"></div>
+    <button class="menu-login" type="button" disabled>
+      <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3.2" fill="#202124"/><path d="M5.2 19.2c1.2-3 3.5-4.5 6.8-4.5s5.6 1.5 6.8 4.5" fill="#202124"/></svg>
+      <span>ورود به سیستم با شناسه HUAWEI</span>
+    </button>
   </div>
 
   <!-- ================= TAB MANAGER PANEL ================= -->
@@ -714,26 +1036,26 @@ html,body{background:transparent;}
   <div class="viewport" id="viewport">
     <div class="progress" id="progress"></div>
     <div class="home" id="home">
-    <div class="home-content">
-      <div class="home-brand">
-        <div class="home-logo" aria-hidden="true">A</div>
-        <h1>ARAZO</h1>
-        <p>جست‌وجو کن، کشف کن، مرور کن</p>
-      </div>
-      <div class="home-search">
-        <input id="homeSearchInput" type="search" placeholder="چی می‌خوای پیدا کنی؟" autocomplete="off" spellcheck="false">
-        <button id="homeSearchGo" type="button" aria-label="جست‌وجو">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-        </button>
-      </div>
-      <div class="home-shortcut-grid" aria-label="میانبرهای وب‌سایت">
-        <button class="home-shortcut" type="button" data-url="https://www.google.com"><span class="home-shortcut-icon">G</span><strong>Google</strong></button>
-        <button class="home-shortcut" type="button" data-url="https://www.youtube.com"><span class="home-shortcut-icon">▶</span><strong>YouTube</strong></button>
-        <button class="home-shortcut" type="button" data-url="https://fa.wikipedia.org"><span class="home-shortcut-icon">W</span><strong>ویکی‌پدیا</strong></button>
-        <button class="home-shortcut" type="button" data-url="https://github.com"><span class="home-shortcut-icon">⌘</span><strong>GitHub</strong></button>
+      <div class="home-content">
+        <div class="home-brand" aria-label="Google">
+          <div class="google-wordmark" aria-hidden="true"><span class="google-blue">G</span><span class="google-red">o</span><span class="google-yellow">o</span><span class="google-blue">g</span><span class="google-green">l</span><span class="google-red">e</span></div>
+        </div>
+        <div class="home-search" id="homeSearch">
+          <button class="home-scan" type="button" aria-label="اسکن کد" tabindex="-1">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><path d="M8 12h8"/></svg>
+          </button>
+          <input id="homeSearchInput" type="text" placeholder="جستجو یا وارد کردن URL" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
+          <span class="home-search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          </span>
+        </div>
+        <div class="home-shortcut-grid" id="homeShortcutGrid" aria-label="میانبرهای صفحهٔ اصلی"></div>
       </div>
     </div>
-  </div>
+    <div class="page-loading" id="pageLoading" aria-hidden="true">
+      <div class="loading-spinner" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p>ممکن است بارگیری این سایت چند لحظه طول بکشد.</p>
+    </div>
   </div>
 
   <!-- ================= STATUS BAR ================= -->
@@ -778,6 +1100,7 @@ const state={tabs:new Map(),activeId:null,canGoBack:false,canGoForward:false,isB
 let settings={...DEFAULT_SETTINGS};
 const $=s=>document.querySelector(s);
 const app=$('#app'),viewport=$('#viewport'),home=$('#home'),progressEl=$('#progress');
+const toolbar=$('#toolbar'),pageLoading=$('#pageLoading'),homeShortcutGrid=$('#homeShortcutGrid');
 const addressInput=$('#addressInput'),lockIcon=$('#lockIcon'),addressBadge=$('#addressBadge');
 const homeSearchInput=$('#homeSearchInput');
 const statusText=$('#statusText'),statusUrl=$('#statusUrl'),statusbar=$('#statusbar');
@@ -785,6 +1108,7 @@ const toastEl=$('#toast'),tabPanel=$('#tabPanel'),tabList=$('#tabList');
 const morePanel=$('#morePanel'),settingsOverlay=$('#settingsOverlay');
 const panelCount=$('#panelCount'),tabCountNum=$('#tabCountNum');
 let toastTimer=null,viewportTimer=0;
+let searchMode=false,loadingVisible=false,privateMode=false,desktopMode=false;
 function bridge(){return window.NativeBrowser||null;}
 function nativeCall(name,...args){const b=bridge();if(b&&typeof b[name]==='function'){try{return b[name](...args);}catch(e){console.warn('[ARAZO] bridge call failed',name,e);}}return null;}
 function loadSettings(){try{const raw=nativeCall('loadSettings');settings={...DEFAULT_SETTINGS,...(raw?JSON.parse(raw):{})};}catch(e){settings={...DEFAULT_SETTINGS};}}
@@ -809,34 +1133,68 @@ function escapeHtml(str){return String(str).replace(/[&<>"']/g,c=>({'&':'&amp;',
 function normalizeUrl(input){let u=(input||'').trim();if(!u)return HOME_URL;if(u.toLowerCase()===HOME_URL)return HOME_URL;if(/^about:blank$/i.test(u))return 'about:blank';if(/^https?:\/\//i.test(u))return u;if(/^[\w-]+(\.[\w-]+)+(\/[^\s]*)?$/.test(u)&&!/\s/.test(u))return 'https://'+u;return (SEARCH_ENGINES[settings.searchEngine]||SEARCH_ENGINES.google)+encodeURIComponent(u);}
 function domainOf(url){try{return new URL(url).hostname.replace(/^www\./,'');}catch(e){return url;}}
 function currentTab(){return state.tabs.get(state.activeId)||null;}
-function updateAddress(){const tab=currentTab();if(!tab)return;const isHome=!!tab.isHome;const url=tab.url||'';addressInput.value=isHome||url==='about:blank'?'':url;const secure=url.toLowerCase().startsWith('https://');lockIcon.classList.toggle('insecure',!isHome&&!secure);addressBadge.textContent=isHome?'ARAZO':(url==='about:blank'?'خالی':(secure?'امن':'نامطمئن'))+(settings.developerMode?' · DEV':'');addressBadge.style.background=isHome?'rgba(99,102,241,.16)':(secure?'rgba(34,197,94,.16)':'rgba(245,158,11,.16)');addressBadge.style.color=isHome?'#a5b4fc':(secure?'#4ade80':'#fbbf24');statusUrl.textContent=isHome?'':url;$('#btnStar').classList.toggle('bookmarked',!!state.isBookmarked);}
+function updateAddress(){const tab=currentTab();if(!tab)return;const isHome=!!tab.isHome;const url=tab.url||'';toolbar.classList.toggle('home-mode',isHome);addressInput.value=isHome||url==='about:blank'?'':url;const secure=url.toLowerCase().startsWith('https://');lockIcon.classList.toggle('insecure',!isHome&&!secure);addressBadge.textContent=isHome?'ARAZO':(url==='about:blank'?'خالی':(secure?'امن':'نامطمئن'))+(settings.developerMode?' · DEV':'');addressBadge.style.background=isHome?'rgba(99,102,241,.16)':(secure?'rgba(34,197,94,.16)':'rgba(245,158,11,.16)');addressBadge.style.color=isHome?'#a5b4fc':(secure?'#4ade80':'#fbbf24');statusUrl.textContent=isHome?'':url;$('#btnStar').classList.toggle('bookmarked',!!state.isBookmarked);updateMenuState();syncMenuToggleStates();}
 function updateNavButtons(){$('#btnBack').disabled=!state.canGoBack;$('#btnForward').disabled=!state.canGoForward;}
 function renderTabs(){const count=state.tabs.size;tabCountNum.textContent=String(count||1);panelCount.textContent=String(count||1);tabList.innerHTML='';for(const tab of state.tabs.values()){const item=document.createElement('div');item.className='tab-item'+(tab.id===state.activeId?' active':'');item.innerHTML=`<span class="tab-item-favicon">${escapeHtml(tab.favicon||'A')}</span><div style="flex:1;min-width:0"><div class="tab-item-title">${escapeHtml(tab.title||'برگهٔ جدید')}</div><div class="tab-item-url">${escapeHtml(tab.isHome?'صفحه اصلی ARAZO':(tab.url||'صفحه خالی'))}</div></div><button class="tab-item-close" title="بستن" aria-label="بستن تب"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>`;item.addEventListener('click',e=>{if(e.target.closest('.tab-item-close'))return;setActive(tab.id);closeTabPanel();});item.querySelector('.tab-item-close').addEventListener('click',e=>{e.stopPropagation();closeTab(tab.id);});tabList.appendChild(item);}}
 function setActive(id){nativeCall('switchTab',Number(id));}
 function closeTab(id){nativeCall('closeTab',Number(id));}
 function createTab(url=null){nativeCall('newTab',url==null?'':String(url));}
-function navigate(raw){if(!String(raw||'').trim())return;nativeCall('navigate',String(raw));addressInput.blur();}
+function navigate(raw){if(!String(raw||'').trim())return;closeSearchMode();nativeCall('navigate',String(raw));addressInput.blur();}
 function goBack(){nativeCall('goBack');}
 function goForward(){nativeCall('goForward');}
 function reloadTab(){nativeCall('reload');}
 function showHome(){nativeCall('goHome');}
 function toggleBookmark(){nativeCall('toggleBookmark');}
 function startProgress(){progressEl.style.transition='none';progressEl.style.width='0%';progressEl.style.opacity='1';requestAnimationFrame(()=>{progressEl.style.transition='width .5s ease';progressEl.style.width='70%';});statusText.textContent='در حال بارگذاری…';}
-function setProgress(percent,status){const n=Math.max(0,Math.min(100,Number(percent)||0));progressEl.style.transition='width .15s ease';progressEl.style.width=n+'%';progressEl.style.opacity=n>=100?'0':'1';if(status)statusText.textContent=status;}
+function setProgress(percent,status){const n=Math.max(0,Math.min(100,Number(percent)||0));progressEl.style.transition='width .15s ease';progressEl.style.width=n+'%';progressEl.style.opacity=n>=100?'0':'1';const tab=currentTab();loadingVisible=n<100&&n>0&&!searchMode&&!!tab&&!tab.isHome;pageLoading.classList.toggle('visible',loadingVisible);pageLoading.setAttribute('aria-hidden',String(!loadingVisible));if(status&&statusText)statusText.textContent=status;syncOverlayState();}
 function finishProgress(status='آماده'){setProgress(100,status);setTimeout(()=>{progressEl.style.width='0%';},220);}
 function toast(msg){toastEl.textContent=String(msg||'');toastEl.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove('show'),2200);}
 function syncOverlayState(){
-  const homeVisible=home.style.display!=='none';
-  nativeCall('setOverlayState',settingsOverlay.classList.contains('open'),morePanel.classList.contains('open')||tabPanel.classList.contains('open'),homeVisible);
+  const homeVisible=home.style.display!=='none'&&!searchMode;
+  nativeCall('setOverlayState',settingsOverlay.classList.contains('open'),morePanel.classList.contains('open')||tabPanel.classList.contains('open'),homeVisible,searchMode,loadingVisible);
+}
+function beginSearch(initialValue=''){
+  if(initialValue)addressInput.value=String(initialValue);
+  searchMode=true;toolbar.classList.add('searching');app.classList.add('searching');
+  closeMorePanel();closeTabPanel();syncOverlayState();
+  requestAnimationFrame(()=>{addressInput.focus();addressInput.setSelectionRange(addressInput.value.length,addressInput.value.length);});
+}
+function closeSearchMode(){
+  if(!searchMode)return;
+  searchMode=false;toolbar.classList.remove('searching');app.classList.remove('searching');
+  addressInput.blur();syncOverlayState();
+}
+function renderHomeShortcuts(items){
+  homeShortcutGrid.innerHTML='';
+  (Array.isArray(items)?items:[]).slice(0,16).forEach(item=>{
+    if(!item||!item.url)return;
+    const button=document.createElement('button');button.type='button';button.className='home-shortcut';button.dataset.url=String(item.url);
+    const icon=document.createElement('span');icon.className='home-shortcut-icon';icon.textContent=(String(item.title||item.url).trim().charAt(0)||'•').toUpperCase();
+    const title=document.createElement('strong');title.textContent=String(item.title||item.url);
+    button.append(icon,title);homeShortcutGrid.appendChild(button);
+  });
+}
+function updateMenuState(){
+  const tab=currentTab();const hasPage=!!tab&&!tab.isHome&&!!tab.url;
+  document.querySelectorAll('.requires-page').forEach(button=>{button.disabled=!hasPage;});
+}
+function syncMenuToggleStates(){
+  const privateButton=$('#btnPrivate'),themeButton=$('#btnTheme'),desktopButton=$('#btnDesktop');
+  if(privateButton)privateButton.setAttribute('aria-pressed',String(privateMode));
+  if(themeButton)themeButton.setAttribute('aria-pressed',String(settings.theme==='dark'));
+  if(desktopButton)desktopButton.setAttribute('aria-pressed',String(desktopMode));
 }
 function closeMorePanel(){
   morePanel.classList.remove('open');
   morePanel.setAttribute('aria-hidden','true');
+  const toolbox=$('#toolboxSubmenu');if(toolbox)toolbox.hidden=true;
+  const toolboxButton=$('#btnToolbox');if(toolboxButton)toolboxButton.setAttribute('aria-expanded','false');
   syncOverlayState();
 }
 function openMorePanel(){
   closeTabPanel();
   closeMorePanel();
+  updateMenuState();syncMenuToggleStates();
   morePanel.classList.add('open');
   morePanel.setAttribute('aria-hidden','false');
   syncOverlayState();
@@ -906,36 +1264,42 @@ function handleAndroidBack(){
   if(settingsOverlay.classList.contains('open')){closeSettings();return true;}
   if(morePanel.classList.contains('open')){closeMorePanel();return true;}
   if(tabPanel.classList.contains('open')){closeTabPanel();return true;}
+  if(searchMode){closeSearchMode();return true;}
   return false;
 }
 function syncViewportBounds(){const r=viewport.getBoundingClientRect();nativeCall('setViewportBounds',r.left,r.top,r.width,r.height);}
 function scheduleViewportSync(){clearTimeout(viewportTimer);viewportTimer=setTimeout(syncViewportBounds,40);}
-function nativeState(json){try{const data=typeof json==='string'?JSON.parse(json):json;state.tabs.clear();(data.tabs||[]).forEach(t=>state.tabs.set(Number(t.id),{...t,id:Number(t.id)}));state.activeId=Number(data.activeId);state.canGoBack=!!data.canGoBack;state.canGoForward=!!data.canGoForward;state.isBookmarked=!!data.isBookmarked;const tab=currentTab();home.style.display=tab&&tab.isHome?'flex':'none';updateAddress();updateNavButtons();renderTabs();syncOverlayState();}catch(e){console.warn('[ARAZO] state sync error',e);}}
+function nativeState(json){try{const data=typeof json==='string'?JSON.parse(json):json;state.tabs.clear();(data.tabs||[]).forEach(t=>state.tabs.set(Number(t.id),{...t,id:Number(t.id)}));state.activeId=Number(data.activeId);state.canGoBack=!!data.canGoBack;state.canGoForward=!!data.canGoForward;state.isBookmarked=!!data.isBookmarked;privateMode=!!data.privateMode;desktopMode=!!data.isDesktopMode;const tab=currentTab();home.style.display=tab&&tab.isHome?'flex':'none';if(tab&&tab.isHome){loadingVisible=false;pageLoading.classList.remove('visible');pageLoading.setAttribute('aria-hidden','true');}renderHomeShortcuts(data.homeShortcuts||[]);updateAddress();updateNavButtons();renderTabs();syncMenuToggleStates();syncOverlayState();}catch(e){console.warn('[ARAZO] state sync error',e);}}
 function nativeProgress(percent,status){setProgress(percent,status);}
 function nativeToast(message){toast(message);}
 addressInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();navigate(addressInput.value);}});
-addressInput.addEventListener('focus',()=>addressInput.select());
-homeSearchInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();navigate(homeSearchInput.value);}});
-$('#homeSearchGo').addEventListener('click',()=>navigate(homeSearchInput.value));
-document.querySelectorAll('.home-shortcut[data-url]').forEach(button=>{
-  button.addEventListener('click',()=>navigate(button.dataset.url));
-});
-$('#btnBack').addEventListener('click',goBack);
-$('#btnForward').addEventListener('click',goForward);
-$('#btnStar').addEventListener('click',toggleBookmark);
+addressInput.addEventListener('focus',()=>{if(!searchMode){searchMode=true;toolbar.classList.add('searching');app.classList.add('searching');syncOverlayState();}addressInput.select();});
+$('#btnSearchSubmit').addEventListener('click',()=>navigate(addressInput.value));
+homeSearchInput.addEventListener('click',()=>beginSearch(homeSearchInput.value));
+homeShortcutGrid.addEventListener('click',e=>{const button=e.target.closest('.home-shortcut[data-url]');if(button)navigate(button.dataset.url);});
 $('#btnTabCount').addEventListener('click',e=>{e.stopPropagation();if(tabPanel.classList.contains('open'))closeTabPanel();else openTabPanel();});
 $('#btnMore').addEventListener('click',e=>{e.stopPropagation();if(morePanel.classList.contains('open'))closeMorePanel();else openMorePanel();});
-$('#btnHome').addEventListener('click',()=>runMoreAction(showHome));
+$('#btnHome').addEventListener('click',showHome);
 $('#btnRefresh').addEventListener('click',()=>runMoreAction(reloadTab));
-$('#btnNewTab').addEventListener('click',()=>runMoreAction(()=>createTab()));
-$('#btnTheme').addEventListener('click',()=>runMoreAction(()=>{updateSetting('theme',settings.theme==='dark'?'light':'dark');toast(settings.theme==='light'?'پوسته روشن فعال شد':'پوسته تاریک فعال شد');}));
-$('#btnDesktop').addEventListener('click',()=>runMoreAction(()=>nativeCall('toggleDesktopMode')));
-$('#btnQuickBookmarks').addEventListener('click',()=>runMoreAction(()=>nativeCall('showBookmarks')));
-$('#btnQuickHistory').addEventListener('click',()=>runMoreAction(()=>nativeCall('showHistory')));
-$('#btnClearData').addEventListener('click',()=>runMoreAction(()=>nativeCall('clearBrowsingData')));
-$('#btnSettings').addEventListener('click',openSettings);
-$('#btnCheckUpdates').addEventListener('click',()=>runMoreAction(()=>nativeCall('checkForUpdates')));
 $('#btnAbout').addEventListener('click',()=>runMoreAction(()=>nativeCall('showAbout')));
+$('#btnBack').addEventListener('click',()=>runMoreAction(goBack));
+$('#btnForward').addEventListener('click',()=>runMoreAction(goForward));
+$('#btnStar').addEventListener('click',()=>runMoreAction(toggleBookmark));
+$('#btnAddHome').addEventListener('click',()=>runMoreAction(()=>nativeCall('addToHomePage')));
+$('#btnFindPage').addEventListener('click',()=>runMoreAction(()=>nativeCall('findInPage')));
+$('#btnTranslate').addEventListener('click',()=>runMoreAction(()=>nativeCall('translateCurrentPage')));
+$('#btnShare').addEventListener('click',()=>runMoreAction(()=>nativeCall('shareCurrentPage')));
+$('#btnDownloads').addEventListener('click',()=>runMoreAction(()=>nativeCall('showDownloads')));
+$('#btnToolbox').addEventListener('click',e=>{e.stopPropagation();const panel=$('#toolboxSubmenu');panel.hidden=!panel.hidden;$('#btnToolbox').setAttribute('aria-expanded',String(!panel.hidden));});
+$('#btnPrivate').addEventListener('click',()=>{privateMode=!privateMode;syncMenuToggleStates();nativeCall('setPrivateMode',privateMode);});
+$('#btnTheme').addEventListener('click',()=>runMoreAction(()=>{updateSetting('theme',settings.theme==='dark'?'light':'dark');syncMenuToggleStates();toast(settings.theme==='light'?'پوسته روشن فعال شد':'پوسته تاریک فعال شد');}));
+$('#btnDesktop').addEventListener('click',()=>runMoreAction(()=>nativeCall('toggleDesktopMode')));
+$('#btnQuickBookmarks').addEventListener('click',()=>runMoreAction(()=>nativeCall('showBookmarksAndHistory')));
+$('#btnNewTab').addEventListener('click',()=>runMoreAction(()=>createTab()));
+$('#btnClearData').addEventListener('click',()=>runMoreAction(()=>nativeCall('clearBrowsingData')));
+$('#btnCheckUpdates').addEventListener('click',()=>runMoreAction(()=>nativeCall('checkForUpdates')));
+$('#btnExit').addEventListener('click',()=>runMoreAction(()=>nativeCall('exitBrowser')));
+$('#btnSettings').addEventListener('click',openSettings);
 $('#btnBookmarks').addEventListener('click',()=>{closeTabPanel();nativeCall('showBookmarks');});
 $('#btnHistory').addEventListener('click',()=>{closeTabPanel();nativeCall('showHistory');});
 $('#settingsClose').addEventListener('click',closeSettings);
@@ -981,8 +1345,8 @@ document.addEventListener('keydown',e=>{
   if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();goBack();}
   if(e.altKey&&e.key==='ArrowRight'){e.preventDefault();goForward();}
 });
-window.addEventListener('resize',scheduleViewportSync);window.addEventListener('orientationchange',scheduleViewportSync);window.arazoNativeState=nativeState;window.arazoNativeProgress=nativeProgress;window.arazoNativeToast=nativeToast;window.closeTabPanel=closeTabPanel;window.handleAndroidBack=handleAndroidBack;window.syncArazoViewport=syncViewportBounds;window.__arazoTestSnapshot=()=>({ready:!!bridge()&&state.tabs.size>0,tabs:[...state.tabs.values()],activeId:state.activeId,canGoBack:state.canGoBack,canGoForward:state.canGoForward,isBookmarked:state.isBookmarked,settings:{...settings},tabsOpen:tabPanel.classList.contains('open'),moreOpen:morePanel.classList.contains('open'),settingsOpen:settingsOverlay.classList.contains('open'),viewport:{width:viewport.getBoundingClientRect().width,height:viewport.getBoundingClientRect().height},hasSettingsUi:!!document.querySelector('#settingsOverlay')&&!!document.querySelector('#btnSettings'),hasFourDotMenu:!!document.querySelector('#btnMore'),hasAddressInput:!!document.querySelector('#addressInput'),hasTabControls:!!document.querySelector('#btnTabCount'),hasHomeSearch:!!document.querySelector('#homeSearchInput'),homeShortcutCount:document.querySelectorAll('.home-shortcut').length,homeVisible:home.style.display!=='none',animationsDisabled:getComputedStyle(document.querySelector('.status-dot')).animationName==='none'});window.__arazoTestClick=function(id){var element=document.getElementById(id);if(element){element.click();}};
-loadSettings();applySettings();
+window.addEventListener('resize',scheduleViewportSync);window.addEventListener('orientationchange',scheduleViewportSync);window.arazoNativeState=nativeState;window.arazoNativeProgress=nativeProgress;window.arazoNativeToast=nativeToast;window.closeTabPanel=closeTabPanel;window.handleAndroidBack=handleAndroidBack;window.syncArazoViewport=syncViewportBounds;window.__arazoTestSnapshot=()=>({ready:!!bridge()&&state.tabs.size>0,tabs:[...state.tabs.values()],activeId:state.activeId,canGoBack:state.canGoBack,canGoForward:state.canGoForward,isBookmarked:state.isBookmarked,settings:{...settings},tabsOpen:tabPanel.classList.contains('open'),moreOpen:morePanel.classList.contains('open'),settingsOpen:settingsOverlay.classList.contains('open'),searchMode,loadingVisible,privateMode,desktopMode,viewport:{width:viewport.getBoundingClientRect().width,height:viewport.getBoundingClientRect().height},hasSettingsUi:!!document.querySelector('#settingsOverlay')&&!!document.querySelector('#btnSettings'),hasFourDotMenu:!!document.querySelector('#btnMore'),hasHuaweiMenu:!!document.querySelector('.menu-top-actions')&&!!document.querySelector('#btnDownloads'),hasAddressInput:!!document.querySelector('#addressInput'),hasTabControls:!!document.querySelector('#btnTabCount'),hasHomeSearch:!!document.querySelector('#homeSearchInput'),hasGoogleHomeLogo:!!document.querySelector('.google-wordmark'),hasSearchSuggestions:!!document.querySelector('.search-suggestions,#searchSuggestions,.history-suggestions'),menuActionCount:document.querySelectorAll('.menu-row').length,homeShortcutCount:document.querySelectorAll('.home-shortcut').length,homeVisible:home.style.display!=='none',animationsDisabled:true});window.__arazoTestClick=function(id){var element=document.getElementById(id);if(element){element.click();}};
+loadSettings();applySettings();syncMenuToggleStates();updateMenuState();
 nativeCall('onUiReady');scheduleViewportSync();
 
 </script>
