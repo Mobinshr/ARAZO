@@ -44,7 +44,7 @@ html[data-theme="light"]{
 html,body{height:100%}
 
 body{
-  font-family:'Vazirmatn',system-ui,-apple-system,Tahoma,sans-serif;
+  font-family:system-ui,-apple-system,'Noto Sans Arabic',Tahoma,sans-serif;
   background:transparent;
   color:var(--text);
   overflow:hidden;
@@ -333,6 +333,25 @@ svg{width:18px;height:18px;display:block;flex-shrink:0}
     radial-gradient(circle at 80% 30%, rgba(168,85,247,.10), transparent 45%),
     radial-gradient(circle at 50% 90%, rgba(236,72,153,.08), transparent 45%);
 }
+
+
+.home{display:flex;align-items:center;justify-content:center;padding:24px 18px;overflow:auto}
+.home-content{width:min(500px,100%);margin:auto;display:flex;flex-direction:column;align-items:stretch}
+.home-brand{display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;margin-bottom:26px}
+.home-logo{width:64px;height:64px;display:grid;place-items:center;border-radius:21px;background:var(--grad);color:#fff;font-size:34px;font-weight:800;box-shadow:0 12px 35px rgba(99,102,241,.28);margin-bottom:5px}
+.home-brand h1{font-size:23px;letter-spacing:2px;font-weight:800;color:var(--text)}
+.home-brand p{font-size:11px;color:var(--text-dim)}
+.home-search{display:flex;align-items:center;gap:8px;height:54px;padding:5px 7px 5px 14px;border:1px solid var(--border-strong);border-radius:16px;background:var(--surface);box-shadow:0 12px 35px rgba(0,0,0,.12)}
+#homeSearchInput{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:13px;text-align:right}
+#homeSearchInput::placeholder{color:var(--text-dim)}
+#homeSearchGo{width:42px;height:42px;min-width:42px;border:0;border-radius:12px;background:var(--accent-1);color:white;display:grid;place-items:center;cursor:pointer}
+#homeSearchGo svg{width:20px;height:20px}
+.home-shortcut-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.home-shortcut{min-width:0;min-height:78px;border:1px solid var(--border);border-radius:15px;background:var(--surface);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+.home-shortcut-icon{width:30px;height:30px;border-radius:10px;background:var(--surface-2);color:var(--accent-1);display:grid;place-items:center;font-size:15px;font-weight:800}
+.home-shortcut strong{font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.home-shortcut:active{background:var(--surface-3)}
+@media(max-width:380px){.home{padding:18px 12px}.home-shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-brand{margin-bottom:20px}}
 
 /* ============================================================
    STATUS BAR
@@ -691,10 +710,30 @@ html,body{background:transparent;}
     </section>
   </div>
 
-  <!-- ================= VIEWPORT ================= -->  <!-- ================= VIEWPORT ================= -->
+  <!-- ================= VIEWPORT ================= -->
   <div class="viewport" id="viewport">
     <div class="progress" id="progress"></div>
-    <div class="home" id="home"></div>
+    <div class="home" id="home">
+    <div class="home-content">
+      <div class="home-brand">
+        <div class="home-logo" aria-hidden="true">A</div>
+        <h1>ARAZO</h1>
+        <p>جست‌وجو کن، کشف کن، مرور کن</p>
+      </div>
+      <div class="home-search">
+        <input id="homeSearchInput" type="search" placeholder="چی می‌خوای پیدا کنی؟" autocomplete="off" spellcheck="false">
+        <button id="homeSearchGo" type="button" aria-label="جست‌وجو">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        </button>
+      </div>
+      <div class="home-shortcut-grid" aria-label="میانبرهای وب‌سایت">
+        <button class="home-shortcut" type="button" data-url="https://www.google.com"><span class="home-shortcut-icon">G</span><strong>Google</strong></button>
+        <button class="home-shortcut" type="button" data-url="https://www.youtube.com"><span class="home-shortcut-icon">▶</span><strong>YouTube</strong></button>
+        <button class="home-shortcut" type="button" data-url="https://fa.wikipedia.org"><span class="home-shortcut-icon">W</span><strong>ویکی‌پدیا</strong></button>
+        <button class="home-shortcut" type="button" data-url="https://github.com"><span class="home-shortcut-icon">⌘</span><strong>GitHub</strong></button>
+      </div>
+    </div>
+  </div>
   </div>
 
   <!-- ================= STATUS BAR ================= -->
@@ -740,6 +779,7 @@ let settings={...DEFAULT_SETTINGS};
 const $=s=>document.querySelector(s);
 const app=$('#app'),viewport=$('#viewport'),home=$('#home'),progressEl=$('#progress');
 const addressInput=$('#addressInput'),lockIcon=$('#lockIcon'),addressBadge=$('#addressBadge');
+const homeSearchInput=$('#homeSearchInput');
 const statusText=$('#statusText'),statusUrl=$('#statusUrl'),statusbar=$('#statusbar');
 const toastEl=$('#toast'),tabPanel=$('#tabPanel'),tabList=$('#tabList');
 const morePanel=$('#morePanel'),settingsOverlay=$('#settingsOverlay');
@@ -874,6 +914,11 @@ function nativeProgress(percent,status){setProgress(percent,status);}
 function nativeToast(message){toast(message);}
 addressInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();navigate(addressInput.value);}});
 addressInput.addEventListener('focus',()=>addressInput.select());
+homeSearchInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();navigate(homeSearchInput.value);}});
+$('#homeSearchGo').addEventListener('click',()=>navigate(homeSearchInput.value));
+document.querySelectorAll('.home-shortcut[data-url]').forEach(button=>{
+  button.addEventListener('click',()=>navigate(button.dataset.url));
+});
 $('#btnBack').addEventListener('click',goBack);
 $('#btnForward').addEventListener('click',goForward);
 $('#btnStar').addEventListener('click',toggleBookmark);
@@ -935,7 +980,7 @@ document.addEventListener('keydown',e=>{
   if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();goBack();}
   if(e.altKey&&e.key==='ArrowRight'){e.preventDefault();goForward();}
 });
-window.addEventListener('resize',scheduleViewportSync);window.addEventListener('orientationchange',scheduleViewportSync);window.arazoNativeState=nativeState;window.arazoNativeProgress=nativeProgress;window.arazoNativeToast=nativeToast;window.closeTabPanel=closeTabPanel;window.handleAndroidBack=handleAndroidBack;window.syncArazoViewport=syncViewportBounds;window.__arazoTestSnapshot=()=>({ready:!!bridge()&&state.tabs.size>0,tabs:[...state.tabs.values()],activeId:state.activeId,canGoBack:state.canGoBack,canGoForward:state.canGoForward,isBookmarked:state.isBookmarked,settings:{...settings},tabsOpen:tabPanel.classList.contains('open'),moreOpen:morePanel.classList.contains('open'),settingsOpen:settingsOverlay.classList.contains('open'),viewport:{width:viewport.getBoundingClientRect().width,height:viewport.getBoundingClientRect().height},hasSettingsUi:!!document.querySelector('#settingsOverlay')&&!!document.querySelector('#btnSettings'),hasFourDotMenu:!!document.querySelector('#btnMore'),hasAddressInput:!!document.querySelector('#addressInput'),hasTabControls:!!document.querySelector('#btnTabCount'),homeVisible:home.style.display!=='none',animationsDisabled:getComputedStyle(document.querySelector('.status-dot')).animationName==='none'});window.__arazoTestClick=function(id){var element=document.getElementById(id);if(element){element.click();}};
+window.addEventListener('resize',scheduleViewportSync);window.addEventListener('orientationchange',scheduleViewportSync);window.arazoNativeState=nativeState;window.arazoNativeProgress=nativeProgress;window.arazoNativeToast=nativeToast;window.closeTabPanel=closeTabPanel;window.handleAndroidBack=handleAndroidBack;window.syncArazoViewport=syncViewportBounds;window.__arazoTestSnapshot=()=>({ready:!!bridge()&&state.tabs.size>0,tabs:[...state.tabs.values()],activeId:state.activeId,canGoBack:state.canGoBack,canGoForward:state.canGoForward,isBookmarked:state.isBookmarked,settings:{...settings},tabsOpen:tabPanel.classList.contains('open'),moreOpen:morePanel.classList.contains('open'),settingsOpen:settingsOverlay.classList.contains('open'),viewport:{width:viewport.getBoundingClientRect().width,height:viewport.getBoundingClientRect().height},hasSettingsUi:!!document.querySelector('#settingsOverlay')&&!!document.querySelector('#btnSettings'),hasFourDotMenu:!!document.querySelector('#btnMore'),hasAddressInput:!!document.querySelector('#addressInput'),hasTabControls:!!document.querySelector('#btnTabCount'),hasHomeSearch:!!document.querySelector('#homeSearchInput'),homeShortcutCount:document.querySelectorAll('.home-shortcut').length,homeVisible:home.style.display!=='none',animationsDisabled:getComputedStyle(document.querySelector('.status-dot')).animationName==='none'});window.__arazoTestClick=function(id){var element=document.getElementById(id);if(element){element.click();}};
 loadSettings();applySettings();
 nativeCall('onUiReady');scheduleViewportSync();
 
