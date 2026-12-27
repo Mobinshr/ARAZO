@@ -698,17 +698,18 @@ html[data-theme="light"] #btnTabCount{border-color:#5f6368;color:#202124}
 
 /* Huawei-style left-side menu. */
 .more-panel{
-  position:absolute;top:8px;bottom:8px;left:20px;right:auto;
-  width:min(65vw,260px);max-height:none;height:auto;
-  display:none;overflow-y:auto;overscroll-behavior:contain;
-  padding:10px 20px 12px;background:#202124;color:#f1f1f1;
+  position:absolute;top:12px;bottom:58px;left:27px;right:auto;
+  width:min(65vw,248px);max-width:248px;max-height:none;height:auto;
+  display:none;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  padding:0 23px 8px 16px;background:#202124;color:#f1f1f1;
   border:0;border-radius:18px;box-shadow:0 8px 26px rgba(0,0,0,.42);
-  z-index:600;backdrop-filter:none;
+  z-index:600;backdrop-filter:none;scrollbar-width:none;
 }
+.more-panel::-webkit-scrollbar{display:none;width:0;height:0}
 .more-panel.open{display:flex;flex-direction:column}
 .menu-top-actions{
   display:flex;align-items:center;justify-content:space-between;
-  flex-shrink:0;height:45px;padding:0 3px;margin:0 0 9px;
+  flex-shrink:0;height:45px;padding:0 3px;margin:0 0 5px;
 }
 .menu-top-button{
   width:38px;height:40px;border:0;border-radius:50%;
@@ -720,21 +721,21 @@ html[data-theme="light"] #btnTabCount{border-color:#5f6368;color:#202124}
 .menu-section{display:flex;flex-direction:column;gap:0}
 .menu-page-actions{margin-top:0}
 .menu-row{
-  width:100%;min-height:44px;height:44px;padding:0 2px;
+  width:100%;min-height:43px;height:43px;padding:0 2px;
   display:flex;align-items:center;gap:12px;direction:rtl;
   background:transparent;border:0;border-radius:0;color:#ededed;
-  font-family:inherit;font-size:14px;font-weight:400;text-align:right;
+  font-family:inherit;font-size:15px;font-weight:400;text-align:right;
   cursor:pointer;flex-shrink:0;
 }
-.menu-row svg{width:22px;height:22px;min-width:22px;color:#a6a8ab}
+.menu-row svg{width:24px;height:24px;min-width:24px;color:#a6a8ab}
 .menu-row .menu-label{flex:1;min-width:0;text-align:right;white-space:nowrap}
 .menu-row:active:not(:disabled){background:rgba(255,255,255,.055)}
 .menu-row:disabled{color:#77797c;cursor:default;opacity:.62}
 .menu-row:disabled svg{color:#77797c}
-.menu-divider{height:1px;min-height:1px;background:#4a4b4d;margin:9px 0 10px}
-.menu-toggle{direction:ltr;gap:12px;min-height:46px;height:46px}
+.menu-divider{height:1px;min-height:1px;background:#4a4b4d;margin:6px 0 5px}
+.menu-toggle{direction:ltr;gap:12px;min-height:43px;height:43px}
 .menu-toggle .menu-label{direction:rtl;text-align:right}
-#btnDesktop{min-height:58px;height:58px}
+#btnDesktop{min-height:56px;height:56px}
 #btnDesktop .menu-label{white-space:normal;line-height:1.45;max-width:92px}
 .menu-toggle>svg{margin-left:0}
 .menu-switch{
@@ -811,8 +812,8 @@ body.show-statusbar .statusbar{display:flex!important}
   .toolbar{padding-left:9px;padding-right:9px;gap:7px}
   .home{padding-top:100px}
   .google-wordmark{font-size:44px}
-  .more-panel{left:15px;width:68vw;padding-left:17px;padding-right:17px}
-  .menu-row{font-size:13px}
+  .more-panel{left:22px;width:65vw;max-width:248px;padding-left:14px;padding-right:20px}
+  .menu-row{font-size:14px}
 }
 
 </style>
@@ -891,7 +892,7 @@ body.show-statusbar .statusbar{display:flex!important}
 
     <div class="menu-section">
       <button class="menu-row" id="btnQuickBookmarks" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v17l-6-4-6 4z"/><circle cx="18" cy="18" r="4"/><path d="M18 16v2l1.2.8"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/><circle cx="18" cy="18" r="4"/><path d="M18 16v2l1.2.8"/></svg>
         <span class="menu-label">نشانک‌ها و تاریخچه</span>
       </button>
       <button class="menu-row" id="btnDownloads" type="button">
@@ -910,13 +911,11 @@ body.show-statusbar .statusbar{display:flex!important}
       </div>
     </div>
 
-    <div class="menu-divider"></div>
-
     <div class="menu-section menu-toggles">
       <button class="menu-row menu-toggle" id="btnPrivate" type="button" aria-pressed="false">
         <span class="menu-switch" aria-hidden="true"></span>
         <span class="menu-label">حالت خصوصی</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18l-2-4H5zM4 10l-1 9h18l-1-9M8 10l1-4m6 4-1-4"/><circle cx="8" cy="15" r="2"/><circle cx="16" cy="15" r="2"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5c2.4-2 5.4-3 9-3s6.6 1 9 3"/><path d="M3.5 11h5a3 3 0 0 1 0 6H7a3 3 0 0 1-3.5-3v-3Zm17 0h-5a3 3 0 0 0 0 6H17a3 3 0 0 0 3.5-3v-3Zm-12 0h7"/></svg>
       </button>
       <button class="menu-row menu-toggle" id="btnTheme" type="button" aria-pressed="true">
         <span class="menu-switch" aria-hidden="true"></span>
