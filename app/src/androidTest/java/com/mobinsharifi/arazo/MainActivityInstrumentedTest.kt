@@ -55,6 +55,7 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
             scenario.runOnMainActivity { activity ->
                 val root = activity.findViewById<ViewGroup>(R.id.browser_content)
                 val chrome = activity.findViewById<BrowserChromeWebView>(R.id.browser_chrome)
+                assertTrue("The HTML home must receive taps while the site WebView is hidden", chrome.overlayVisible)
                 assertNotNull(root)
                 assertNotNull(chrome)
                 assertTrue(chrome.settings.javaScriptEnabled)
@@ -141,6 +142,10 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
             scenario.clickChrome("btnHome")
             val home = scenario.awaitChromeSnapshot { it.optBoolean("homeVisible") }
             assertTrue(home.optBoolean("homeVisible"))
+            scenario.runOnMainActivity { activity ->
+                val chrome = activity.findViewById<BrowserChromeWebView>(R.id.browser_chrome)
+                assertTrue("Home controls must remain interactive above the hidden native page", chrome.overlayVisible)
+            }
         }
     }
 }
