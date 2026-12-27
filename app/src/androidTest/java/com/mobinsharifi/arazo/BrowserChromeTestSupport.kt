@@ -3,6 +3,9 @@ package com.mobinsharifi.arazo
 import android.util.Log
 import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.junit.Assert.assertNotNull
@@ -11,11 +14,29 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
+/**
+ * Runs a callback on the resumed activity's main thread without ActivityScenario.onActivity().
+ *
+ * ActivityScenario.onActivity() performs a global waitForIdleSync after the callback. The
+ * browser chrome WebView can keep the main looper non-idle while animations/transitions settle,
+ * so that global idle wait can block otherwise-completed test interactions until the test timeout.
+ * runOnMainSync waits only for this callback to finish.
+ */
+internal fun ActivityScenario<MainActivity>.runOnMainActivity(action: (MainActivity) -> Unit) {
+    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        val activity = ActivityLifecycleMonitorRegistry.getInstance()
+            .getActivitiesInStage(Stage.RESUMED)
+            .firstOrNull { it is MainActivity } as? MainActivity
+        checkNotNull(activity) { "No resumed MainActivity is available to the instrumentation test" }
+        action(activity)
+    }
+}
+
 internal fun ActivityScenario<MainActivity>.evaluateChrome(script: String, timeoutMs: Long = 8_000): Any? {
-    Log.i(TEST_LOG_TAG, "evaluateChrome: dispatching to ActivityScenario")
+    Log.i(TEST_LOG_TAG, "evaluateChrome: dispatching to main thread")
     val result = AtomicReference<String?>()
     val latch = CountDownLatch(1)
-    onActivity { activity ->
+    runOnMainActivity { activity ->
         Log.i(TEST_LOG_TAG, "evaluateChrome: entered Activity callback")
         val chrome = activity.findViewById<WebView>(R.id.browser_chrome)
         assertNotNull("HTML browser chrome WebView is missing", chrome)
@@ -25,7 +46,7 @@ internal fun ActivityScenario<MainActivity>.evaluateChrome(script: String, timeo
             latch.countDown()
         }
     }
-    Log.i(TEST_LOG_TAG, "evaluateChrome: Activity callback returned; waiting for JS result")
+    Log.i(TEST_LOG_TAG, "evaluateChrome: main-thread callback returned; waiting for JS result")
     val completed = latch.await(timeoutMs, TimeUnit.MILLISECONDS)
     if (!completed) Log.e(TEST_LOG_TAG, "evaluateChrome: timed out waiting for JS callback")
     assertTrue("Timed out evaluating browser chrome JavaScript", completed)
