@@ -395,7 +395,6 @@ class MainActivity : Activity() {
         val zoom = uiSettings.optInt("pageZoom", 100).coerceIn(80, 150)
         tabs.forEach { tab ->
             tab.webView.settings.textZoom = zoom
-            tab.webView.setInitialScale(zoom)
             tab.webView.setBackgroundColor(background)
         }
         val engine = runCatching {
@@ -447,11 +446,13 @@ class MainActivity : Activity() {
         }
 
         @android.webkit.JavascriptInterface
-        fun setOverlayState(settingsVisible: Boolean, tabsVisible: Boolean) {
+        fun setOverlayState(settingsVisible: Boolean, tabsVisible: Boolean, homeVisible: Boolean) {
             mainHandler.post {
                 settingsOverlayOpen = settingsVisible
                 tabsOverlayOpen = tabsVisible
-                if (::chromeView.isInitialized) chromeView.overlayVisible = settingsVisible || tabsVisible
+                if (::chromeView.isInitialized) {
+                    chromeView.overlayVisible = settingsVisible || tabsVisible || homeVisible
+                }
             }
         }
 
@@ -516,6 +517,11 @@ class MainActivity : Activity() {
         @android.webkit.JavascriptInterface
         fun checkForUpdates() {
             mainHandler.post { this@MainActivity.checkForUpdates(showFeedback = true, force = true) }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun showAbout() {
+            mainHandler.post { showAboutDialog() }
         }
     }
 
@@ -650,7 +656,6 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
             textZoom = uiSettings.optInt("pageZoom", 100).coerceIn(80, 150)
         }
-        webView.setInitialScale(uiSettings.optInt("pageZoom", 100).coerceIn(80, 150))
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
 
         webView.webViewClient = object : WebViewClient() {

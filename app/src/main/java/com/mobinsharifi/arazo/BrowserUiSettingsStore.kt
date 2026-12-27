@@ -12,26 +12,34 @@ internal class BrowserUiSettingsStore(context: Context) {
     private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     fun loadJson(): String {
-        preferences.getString(KEY_SETTINGS, null)?.let { return sanitize(it) }
-
-        // Preserve the user's search-engine and bottom-bar choices from v2.0.5.
-        val migrated = runCatching {
-            JSONObject(DEFAULT_SETTINGS).apply {
-                put("searchEngine", BrowserStorage(appContext).searchEngine().name.lowercase())
-                val legacyUi = appContext.getSharedPreferences(LEGACY_UI_PREFERENCES, Context.MODE_PRIVATE)
-                if (legacyUi.contains(LEGACY_HIDE_BOTTOM_BAR)) {
-                    put("showStatusBar", !legacyUi.getBoolean(LEGACY_HIDE_BOTTOM_BAR, false))
-                }
-            }.toString()
+        val stored = preferences.getString(KEY_SETTINGS, null)
+        val raw = stored ?: runCatching {
+            JSONObject(DEFAULT_SETTINGS)
+                .put("searchEngine", BrowserStorage(appContext).searchEngine().name.lowercase())
+                .toString()
         }.getOrDefault(DEFAULT_SETTINGS)
+        val sanitized = sanitize(raw)
+        val schemaVersion = preferences.getInt(KEY_SCHEMA_VERSION, 0)
+        // v3.0.0 incorrectly mapped the removed native bottom bar to the HTML status strip.
+        // Reset that derived value once; the new settings screen owns it from this schema onward.
+        val migrated = if (schemaVersion < SETTINGS_SCHEMA_VERSION) {
+            runCatching { JSONObject(sanitized).put("showStatusBar", true).toString() }
+                .getOrDefault(DEFAULT_SETTINGS)
+        } else sanitized
         val safe = sanitize(migrated)
-        preferences.edit().putString(KEY_SETTINGS, safe).apply()
+        preferences.edit()
+            .putString(KEY_SETTINGS, safe)
+            .putInt(KEY_SCHEMA_VERSION, SETTINGS_SCHEMA_VERSION)
+            .apply()
         return safe
     }
 
     fun saveJson(raw: String): String {
         val safe = sanitize(raw)
-        preferences.edit().putString(KEY_SETTINGS, safe).apply()
+        preferences.edit()
+            .putString(KEY_SETTINGS, safe)
+            .putInt(KEY_SCHEMA_VERSION, SETTINGS_SCHEMA_VERSION)
+            .apply()
         return safe
     }
 
@@ -62,9 +70,9 @@ internal class BrowserUiSettingsStore(context: Context) {
 
     private companion object {
         const val PREFERENCES_NAME = "arazo_html_chrome_settings"
-        const val LEGACY_UI_PREFERENCES = "arazo_ui_preferences"
-        const val LEGACY_HIDE_BOTTOM_BAR = "hide_bottom_bar"
         const val KEY_SETTINGS = "settings_json"
+        const val KEY_SCHEMA_VERSION = "settings_schema_version"
+        const val SETTINGS_SCHEMA_VERSION = 2
         const val MAX_SETTINGS_LENGTH = 8 * 1024
         const val MAX_URL_LENGTH = 2048
         val ACCENTS = setOf("indigo", "blue", "green", "orange", "pink", "purple")
