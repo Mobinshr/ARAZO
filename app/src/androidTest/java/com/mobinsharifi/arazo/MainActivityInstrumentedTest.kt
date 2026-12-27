@@ -248,6 +248,25 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
     }
 
     @Test
+    fun huaweiMenuMatchesReferenceGeometryAndKeepsToolboxWithToggleSection() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.awaitChromeSnapshot()
+            scenario.clickChrome("btnMore")
+            val layoutMatches = scenario.evaluateChrome(
+                "(()=>{const panel=document.querySelector('#morePanel');" +
+                    "const style=getComputedStyle(panel);" +
+                    "const toolbox=document.querySelector('#btnToolbox').closest('.menu-section');" +
+                    "const scrollRule=Array.from(document.styleSheets).some(sheet=>" +
+                    "Array.from(sheet.cssRules).some(rule=>rule.selectorText==='.more-panel::-webkit-scrollbar'&&rule.style.display==='none'));" +
+                    "return style.bottom==='58px'&&style.paddingTop==='0px'&&" +
+                    "parseFloat(style.width)<=248.5&&getComputedStyle(document.querySelector('.menu-row')).height==='43px'&&" +
+                    "toolbox.nextElementSibling.classList.contains('menu-toggles')&&scrollRule;})()"
+            )
+            assertEquals(true, layoutMatches)
+        }
+    }
+
+    @Test
     fun disabledTabCounterRemainsHiddenAfterAllHuaweiChromeStylesApply() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitChromeSnapshot()
