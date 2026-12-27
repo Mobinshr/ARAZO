@@ -56,7 +56,7 @@ class BrowserUiSettingsStoreInstrumentedTest : BrowserInstrumentedTestBase() {
     @Test
     fun migratesHuaweiChromeFooterDefaultOnlyOnce() {
         settingsPrefs.edit()
-            .putString("settings_json", """{"showStatusBar":false,"searchEngine":"bing"}""")
+            .putString("settings_json", """{"showStatusBar":true,"searchEngine":"bing"}""")
             .commit()
         val store = BrowserUiSettingsStore(context)
 
