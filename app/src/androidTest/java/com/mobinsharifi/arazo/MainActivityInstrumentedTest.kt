@@ -1,6 +1,10 @@
 package com.mobinsharifi.arazo
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
@@ -179,4 +183,80 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
             }
         }
     }
+    @Test
+    fun customBrowserIconsRenderAtTheirRequestedDpSizeWithoutClipping() {
+        val density = context.resources.displayMetrics.density
+        val viewSize = (48f * density).toInt().coerceAtLeast(48)
+        val iconNames = listOf(
+            "back", "forward", "chevron", "home", "bookmark", "tabs",
+            "update", "refresh", "search", "more", "plus", "history",
+            "desktop", "clear", "info", "download", "settings", "close"
+        )
+
+        iconNames.forEach { name ->
+            val icon = BrowserIconView(context, name, Color.WHITE, 20f)
+            icon.measure(
+                View.MeasureSpec.makeMeasureSpec(viewSize, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(viewSize, View.MeasureSpec.EXACTLY)
+            )
+            icon.layout(0, 0, viewSize, viewSize)
+            val bitmap = Bitmap.createBitmap(viewSize, viewSize, Bitmap.Config.ARGB_8888)
+            icon.draw(Canvas(bitmap))
+
+            var minX = viewSize
+            var maxX = -1
+            var minY = viewSize
+            var maxY = -1
+            for (y in 0 until viewSize) {
+                for (x in 0 until viewSize) {
+                    if (Color.alpha(bitmap.getPixel(x, y)) > 0) {
+                        minX = minOf(minX, x)
+                        maxX = maxOf(maxX, x)
+                        minY = minOf(minY, y)
+                        maxY = maxOf(maxY, y)
+                    }
+                }
+            }
+            assertTrue("$name icon should render visible pixels", maxX >= minX && maxY >= minY)
+            assertTrue("$name icon must stay inside its view", minX >= 0 && minY >= 0 && maxX < viewSize && maxY < viewSize)
+            if (name == "tabs" || name == "settings" || name == "more") {
+                assertTrue(
+                    "$name icon should occupy its intended dp-sized footprint",
+                    maxX - minX + 1 >= (10f * density).toInt()
+                )
+            }
+            bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun nativeFaviconsAreUsedInTabRowsAndHomeShortcutsWhenAvailable() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.awaitChromeSnapshot()
+            val rendered = scenario.evaluateChrome(
+                "(()=>{const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0c8AAAAASUVORK5CYII=';" +
+                    "window.arazoNativeState({tabs:[{id:1,title:'GitHub',url:'https://github.com',isHome:false,favicon:'G',faviconDataUrl:image}]," +
+                    "activeId:1,canGoBack:false,canGoForward:false,isBookmarked:false," +
+                    "homeShortcuts:[{title:'GitHub',url:'https://github.com',faviconDataUrl:image}]});" +
+                    "return !!document.querySelector('.tab-item-favicon img')&&!!document.querySelector('.home-shortcut-icon img');})()"
+            )
+            assertEquals(true, rendered)
+            val snapshot = scenario.awaitChromeSnapshot { it.optInt("homeShortcutFaviconCount") == 1 }
+            assertEquals(1, snapshot.optInt("homeShortcutFaviconCount"))
+            assertEquals(1, snapshot.optInt("tabFaviconCount"))
+        }
+    }
+
+    @Test
+    fun disabledTabCounterRemainsHiddenAfterAllHuaweiChromeStylesApply() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.awaitChromeSnapshot()
+            val display = scenario.evaluateChrome(
+                "(()=>{const button=document.querySelector('#btnTabCount');button.classList.add('counter-hidden');" +
+                    "return getComputedStyle(button.querySelector('.tab-count-num')).display;})()"
+            )
+            assertEquals("none", display)
+        }
+    }
+
 }
