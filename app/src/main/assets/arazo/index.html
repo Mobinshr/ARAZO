@@ -909,7 +909,7 @@ function handleAndroidBack(){
 }
 function syncViewportBounds(){const r=viewport.getBoundingClientRect();nativeCall('setViewportBounds',r.left,r.top,r.width,r.height);}
 function scheduleViewportSync(){clearTimeout(viewportTimer);viewportTimer=setTimeout(syncViewportBounds,40);}
-function nativeState(json){try{const data=typeof json==='string'?JSON.parse(json):json;state.tabs.clear();(data.tabs||[]).forEach(t=>state.tabs.set(Number(t.id),{...t,id:Number(t.id)}));state.activeId=Number(data.activeId);state.canGoBack=!!data.canGoBack;state.canGoForward=!!data.canGoForward;state.isBookmarked=!!data.isBookmarked;const tab=currentTab();home.style.display=tab&&tab.isHome?'block':'none';updateAddress();updateNavButtons();renderTabs();}catch(e){console.warn('[ARAZO] state sync error',e);}}
+function nativeState(json){try{const data=typeof json==='string'?JSON.parse(json):json;state.tabs.clear();(data.tabs||[]).forEach(t=>state.tabs.set(Number(t.id),{...t,id:Number(t.id)}));state.activeId=Number(data.activeId);state.canGoBack=!!data.canGoBack;state.canGoForward=!!data.canGoForward;state.isBookmarked=!!data.isBookmarked;const tab=currentTab();home.style.display=tab&&tab.isHome?'flex':'none';updateAddress();updateNavButtons();renderTabs();}catch(e){console.warn('[ARAZO] state sync error',e);}}
 function nativeProgress(percent,status){setProgress(percent,status);}
 function nativeToast(message){toast(message);}
 addressInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();navigate(addressInput.value);}});
