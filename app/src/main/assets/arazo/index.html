@@ -1168,7 +1168,7 @@ function applySettings(){
   statusbar.style.display='';
   $('#btnTabCount').classList.toggle('counter-hidden',!settings.showTabCounter);
   tabPanel.style.maxHeight=settings.tabPanelHeight+'px';
-  $('#themeActionLabel').textContent=settings.theme==='dark'?'پوسته روشن':'پوسته تاریک';
+  $('#btnTheme').querySelector('.menu-label').textContent=settings.theme==='dark'?'حالت شب':'حالت روز';
   syncSettingsForm();
   scheduleViewportSync();
 }
