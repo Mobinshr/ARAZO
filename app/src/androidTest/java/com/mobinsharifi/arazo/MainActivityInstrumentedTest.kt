@@ -47,7 +47,7 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
             assertTrue(snapshot.getJSONObject("viewport").getDouble("width") > 0.0)
             assertTrue(snapshot.getJSONObject("viewport").getDouble("height") > 0.0)
 
-            scenario.onActivity { activity ->
+            scenario.runOnMainActivity { activity ->
                 val root = activity.findViewById<ViewGroup>(R.id.browser_content)
                 val chrome = activity.findViewById<BrowserChromeWebView>(R.id.browser_chrome)
                 assertNotNull(root)
