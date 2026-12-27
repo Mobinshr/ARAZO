@@ -23,7 +23,7 @@ jobs:
   build:
     name: Build, test and package unsigned release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -80,26 +80,85 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 29
-          target: default
+          target: google_apis
           arch: x86_64
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           script: |
-            set +e
-            adb logcat -c
-            timeout --signal=TERM --kill-after=20s 12m ./gradlew --no-daemon connectedDebugAndroidTest
-            test_status=$?
-            adb logcat -d -v threadtime > android-api29-logcat.txt || true
-            echo "Android API 29 instrumentation exit code: $test_status"
-            exit "$test_status"
+            set -eu
+            DIAGNOSTICS="$GITHUB_WORKSPACE/android-api29-diagnostics.txt"
+            TEST_LOG="$GITHUB_WORKSPACE/android-api29-tests.log"
+
+            adb start-server
+            if ! timeout 5m adb wait-for-device; then
+              echo "ADB did not detect the API 29 emulator within five minutes." | tee "$DIAGNOSTICS"
+              adb devices -l >> "$DIAGNOSTICS" 2>&1 || true
+              exit 1
+            fi
+
+            BOOT_COMPLETE=""
+            for attempt in $(seq 1 60); do
+              BOOT_COMPLETE="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              if [ "$BOOT_COMPLETE" = "1" ]; then
+                break
+              fi
+              sleep 5
+            done
+            if [ "$BOOT_COMPLETE" != "1" ]; then
+              echo "Android emulator did not finish booting." | tee "$DIAGNOSTICS"
+              adb devices -l >> "$DIAGNOSTICS" 2>&1 || true
+              adb logcat -d -v threadtime >> "$DIAGNOSTICS" 2>&1 || true
+              exit 1
+            fi
+
+            {
+              echo "=== ADB devices ==="
+              adb devices -l
+              echo "=== Android build ==="
+              adb shell getprop ro.build.version.release
+              adb shell getprop ro.build.version.sdk
+              echo "=== WebView provider ==="
+              adb shell dumpsys webviewupdate
+              echo "=== Installed WebView / Chrome packages ==="
+              adb shell pm list packages | grep -Ei 'webview|chrome' || true
+              echo "=== Emulator boot complete ==="
+            } > "$DIAGNOSTICS" 2>&1
+
+            adb logcat -c || true
+            if timeout --signal=TERM --kill-after=30s 20m ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace > "$TEST_LOG" 2>&1; then
+              TEST_EXIT_CODE=0
+            else
+              TEST_EXIT_CODE=$?
+            fi
+
+            cat "$TEST_LOG"
+            {
+              echo
+              echo "=== Instrumentation result: $TEST_EXIT_CODE ==="
+              echo "=== ADB devices after tests ==="
+              adb devices -l
+              echo "=== WebView provider after tests ==="
+              adb shell dumpsys webviewupdate
+              echo "=== Android logcat ==="
+              adb logcat -d -v threadtime
+            } >> "$DIAGNOSTICS" 2>&1 || true
+
+            echo "Android API 29 instrumentation exit code: $TEST_EXIT_CODE"
+            exit "$TEST_EXIT_CODE"
 
       - name: Upload Android API 29 diagnostics
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: ARAZO-api29-diagnostics-${{ github.run_number }}
-          path: android-api29-logcat.txt
+          path: |
+            android-api29-diagnostics.txt
+            android-api29-tests.log
+            app/build/outputs/androidTest-results/connected/**/*.xml
+            app/build/reports/androidTests/connected/**
           if-no-files-found: warn
-          retention-days: 3
+          retention-days: 7
 
       - name: Upload the exact unsigned release APK for signing
         uses: actions/upload-artifact@v6
