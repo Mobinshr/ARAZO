@@ -36,7 +36,14 @@ internal class BrowserIconView(
         super.onDraw(canvas)
         canvas.save()
         canvas.translate(width / 2f, height / 2f)
-        val scale = iconSizeDp / 24f
+        if (width <= 0 || height <= 0) {
+            canvas.restore()
+            return
+        }
+        val density = resources.displayMetrics.density
+        val requestedSizePx = iconSizeDp * density
+        val availableSizePx = minOf(width, height) * 0.82f
+        val scale = minOf(requestedSizePx, availableSizePx) / 24f
         canvas.scale(scale, scale)
         brush.color = tint
         brush.style = Paint.Style.STROKE

@@ -6,6 +6,7 @@ import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -23,6 +24,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
+import android.util.Base64
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -55,6 +57,7 @@ import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.KeyStore
 import java.util.concurrent.Executors
@@ -70,7 +73,8 @@ class MainActivity : Activity() {
         var url: String = "",
         var isHome: Boolean = true,
         var isLoaded: Boolean = false,
-        var isPrivate: Boolean = false
+        var isPrivate: Boolean = false,
+        var faviconDataUrl: String? = null
     )
 
     private lateinit var storage: BrowserStorage
@@ -100,6 +104,7 @@ class MainActivity : Activity() {
     private lateinit var homeNavIcon: BrowserIconView
 
     private val tabs = mutableListOf<BrowserTab>()
+    private val faviconCache = LinkedHashMap<String, String>()
     private var currentTabId = -1L
     private var nextTabId = 1L
     private var isMorePageVisible = false
@@ -133,6 +138,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         storage = BrowserStorage(this)
+        restoreFaviconCache()
         sessionStore = BrowserSessionStore(this)
         uiSettingsStore = BrowserUiSettingsStore(this)
         uiSettings = JSONObject(uiSettingsStore.loadJson())
@@ -335,6 +341,62 @@ class MainActivity : Activity() {
         chromeView.post { chromeView.evaluateJavascript(script, null) }
     }
 
+    private fun faviconHost(raw: String): String? = runCatching {
+        Uri.parse(raw).host?.removePrefix("www.")?.lowercase()?.takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+    private fun restoreFaviconCache() {
+        val raw = getSharedPreferences(FAVICON_PREFS, MODE_PRIVATE)
+            .getString(FAVICON_CACHE_KEY, null) ?: return
+        runCatching {
+            val stored = JSONObject(raw)
+            val keys = stored.keys()
+            while (keys.hasNext()) {
+                val host = keys.next()
+                val data = stored.optString(host)
+                if (host.isNotBlank() && data.startsWith("data:image/png;base64,")) {
+                    faviconCache[host] = data
+                }
+            }
+            while (faviconCache.size > MAX_CACHED_FAVICONS) {
+                faviconCache.remove(faviconCache.keys.firstOrNull() ?: break)
+            }
+        }
+    }
+
+    private fun persistFaviconCache() {
+        val stored = JSONObject()
+        faviconCache.forEach { (host, data) -> stored.put(host, data) }
+        getSharedPreferences(FAVICON_PREFS, MODE_PRIVATE).edit()
+            .putString(FAVICON_CACHE_KEY, stored.toString())
+            .apply()
+    }
+
+    private fun encodeFavicon(bitmap: Bitmap): String? = runCatching {
+        val scaled = Bitmap.createScaledBitmap(bitmap, FAVICON_SIZE_PX, FAVICON_SIZE_PX, true)
+        val output = ByteArrayOutputStream()
+        val compressed = scaled.compress(Bitmap.CompressFormat.PNG, 100, output)
+        val bytes = output.toByteArray()
+        output.close()
+        if (!compressed || bytes.isEmpty() || bytes.size > MAX_FAVICON_BYTES) null
+        else "data:image/png;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }.getOrNull()
+
+    private fun rememberFavicon(tab: BrowserTab, bitmap: Bitmap) {
+        val dataUrl = encodeFavicon(bitmap) ?: return
+        tab.faviconDataUrl = dataUrl
+        if (!tab.isPrivate) {
+            faviconHost(tab.url)?.let { host ->
+                faviconCache[host] = dataUrl
+                while (faviconCache.size > MAX_CACHED_FAVICONS) {
+                    faviconCache.remove(faviconCache.keys.firstOrNull() ?: break)
+                }
+                persistFaviconCache()
+            }
+        }
+        if (currentTabId == tab.id) pushBrowserState()
+    }
+
     private fun pushBrowserState() {
         if (!::chromeView.isInitialized || !chromePageReady) return
         val array = JSONArray()
@@ -347,19 +409,25 @@ class MainActivity : Activity() {
                     Uri.parse(url).host.orEmpty().removePrefix("www.").firstOrNull()?.uppercase() ?: "W"
                 }.getOrDefault("W")
             }
-            array.put(
-                JSONObject()
-                    .put("id", tab.id)
-                    .put("title", tab.title.ifBlank { "برگهٔ جدید" })
-                    .put("url", url)
-                    .put("isHome", tab.isHome)
-                    .put("favicon", favicon)
-            )
+            val item = JSONObject()
+                .put("id", tab.id)
+                .put("title", tab.title.ifBlank { "برگهٔ جدید" })
+                .put("url", url)
+                .put("isHome", tab.isHome)
+                .put("favicon", favicon)
+            val iconData = tab.faviconDataUrl
+                ?: if (!tab.isPrivate) faviconHost(url)?.let { faviconCache[it] } else null
+            if (!iconData.isNullOrBlank()) item.put("faviconDataUrl", iconData)
+            array.put(item)
         }
         val active = currentTab()
         val homeShortcuts = JSONArray().apply {
             storage.homeShortcuts().forEach { entry ->
-                put(JSONObject().put("title", entry.title).put("url", entry.url))
+                val item = JSONObject().put("title", entry.title).put("url", entry.url)
+                faviconHost(entry.url)?.let { host ->
+                    faviconCache[host]?.let { item.put("faviconDataUrl", it) }
+                }
+                put(item)
             }
         }
         val desktop = active?.let {
@@ -755,6 +823,7 @@ class MainActivity : Activity() {
                 tab.isHome = false
                 tab.isLoaded = true
                 tab.url = url
+                tab.faviconDataUrl = if (tab.isPrivate) null else faviconHost(url)?.let { faviconCache[it] }
                 if (currentTabId == tab.id) {
                     notifyChromeProgress(8, "در حال بارگذاری…")
                     pushBrowserState()
@@ -822,6 +891,10 @@ class MainActivity : Activity() {
         }
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onReceivedIcon(view: WebView, icon: Bitmap?) {
+                if (icon != null) rememberFavicon(tab, icon)
+            }
+
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 if (currentTabId == tab.id) {
                     val status = if (newProgress >= 100) "بارگذاری شد" else "در حال بارگذاری…"
@@ -2351,5 +2424,10 @@ class MainActivity : Activity() {
         private const val LAST_UPDATE_CHECK = "last_update_check"
         private const val DEFERRED_UPDATE_VERSION = "deferred_update_version"
         private const val UPDATE_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
+        private const val FAVICON_SIZE_PX = 48
+        private const val MAX_FAVICON_BYTES = 24 * 1024
+        private const val MAX_CACHED_FAVICONS = 32
+        private const val FAVICON_PREFS = "arazo_favicon_cache"
+        private const val FAVICON_CACHE_KEY = "favicons_by_host"
     }
 }
