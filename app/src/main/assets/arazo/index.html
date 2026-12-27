@@ -549,6 +549,43 @@ html,body{background:transparent;}
 html,body{background:#000!important;color:#eee}
 body{font-family:Roboto,Arial,system-ui,sans-serif;transition:none}
 .app{background:#000!important;overflow:hidden}
+html[data-theme="light"],html[data-theme="light"] body{background:#f4f4f4!important;color:#202124}
+html[data-theme="light"] .app,
+html[data-theme="light"] .viewport,
+html[data-theme="light"] .home{background:#f4f4f4!important}
+html[data-theme="light"] .toolbar{background:#f4f4f4}
+html[data-theme="light"] .toolbar .icon-btn{color:#333}
+html[data-theme="light"] .address-wrap,
+html[data-theme="light"] .toolbar.searching .address-wrap{border-color:#666}
+html[data-theme="light"] #addressInput,
+html[data-theme="light"] #homeSearchInput{color:#202124}
+html[data-theme="light"] #addressInput::placeholder,
+html[data-theme="light"] #homeSearchInput::placeholder{color:#666}
+html[data-theme="light"] .home-search{border-color:#666;background:transparent}
+html[data-theme="light"] .home-scan,
+html[data-theme="light"] .home-search-icon{color:#666}
+html[data-theme="light"] .more-panel{background:#eceff1;color:#202124}
+html[data-theme="light"] .menu-row{color:#202124}
+html[data-theme="light"] .menu-row svg,
+html[data-theme="light"] .menu-top-button{color:#5f6368}
+html[data-theme="light"] .menu-divider{background:#c5c7ca}
+html[data-theme="light"] .menu-top-button:active{background:#dfe1e5;color:#202124}
+html[data-theme="light"] .menu-row:active:not(:disabled){background:rgba(0,0,0,.06)}
+html[data-theme="light"] .toolbox-action{background:#dfe1e5;color:#202124}
+html[data-theme="light"] .menu-login{color:#777}
+html[data-theme="light"] .page-loading{background:#f4f4f4;color:#666}
+html[data-theme="light"] .page-loading p{color:#666}
+html[data-theme="light"] .loading-spinner{background:#e8f0fe}
+html[data-theme="light"] .loading-spinner span{background:var(--accent-1)}
+html[data-theme="light"] .tab-panel,
+html[data-theme="light"] .settings-modal{background:#eceff1;color:#202124;border-color:#c5c7ca}
+html[data-theme="light"] .tab-panel-head,
+html[data-theme="light"] .settings-head{border-color:#c5c7ca}
+html[data-theme="light"] .tab-item,
+html[data-theme="light"] .settings-group{background:#f8f9fa;border-color:#dadce0}
+html[data-theme="light"] .settings-control{background:#fff;color:#202124;border-color:#9aa0a6}
+html[data-theme="light"] .settings-label small,
+html[data-theme="light"] .settings-head-copy span{color:#5f6368}
 .toolbar{
   direction:ltr;display:flex;align-items:center;gap:9px;
   min-height:52px;height:52px;padding:4px 14px;
@@ -566,6 +603,7 @@ body{font-family:Roboto,Arial,system-ui,sans-serif;transition:none}
   border:2px solid #d5d5d5;border-radius:6px;color:#e9e9e9;
 }
 #btnTabCount .tab-count-num{font-size:12px;font-weight:600;line-height:1}
+html[data-theme="light"] #btnTabCount{border-color:#5f6368;color:#202124}
 #btnHome{margin-left:auto;color:#e8e8e8}
 #btnHome svg{width:28px;height:28px}
 .address-wrap{
@@ -675,6 +713,7 @@ body{font-family:Roboto,Arial,system-ui,sans-serif;transition:none}
 }
 .menu-top-button svg{width:24px;height:24px}
 .menu-top-button:active{background:#303134;color:#f3f3f3}
+.menu-top-button:disabled{opacity:.42;cursor:default}
 .menu-section{display:flex;flex-direction:column;gap:0}
 .menu-page-actions{margin-top:0}
 .menu-row{
@@ -741,11 +780,11 @@ body{font-family:Roboto,Arial,system-ui,sans-serif;transition:none}
 }
 .page-loading.visible{display:flex}
 .loading-spinner{
-  width:86px;height:86px;border-radius:50%;background:#001020;
+  width:86px;height:86px;border-radius:50%;background:rgba(66,133,244,.10);
   display:flex;align-items:center;justify-content:center;gap:8px;
 }
 .loading-spinner span{
-  width:7px;height:7px;border-radius:50%;background:#1684ff;display:block;
+  width:7px;height:7px;border-radius:50%;background:var(--accent-1);display:block;
 }
 .page-loading p{
   margin-top:76px;text-align:center;color:#777;font-size:14px;
@@ -1041,12 +1080,12 @@ body{font-family:Roboto,Arial,system-ui,sans-serif;transition:none}
           <div class="google-wordmark" aria-hidden="true"><span class="google-blue">G</span><span class="google-red">o</span><span class="google-yellow">o</span><span class="google-blue">g</span><span class="google-green">l</span><span class="google-red">e</span></div>
         </div>
         <div class="home-search" id="homeSearch">
-          <span class="home-scan" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><path d="M8 12h8"/></svg>
-          </span>
-          <input id="homeSearchInput" type="text" placeholder="جستجو یا وارد کردن URL" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
           <span class="home-search-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          </span>
+          <input id="homeSearchInput" type="text" placeholder="جستجو یا وارد کردن URL" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly>
+          <span class="home-scan" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><path d="M8 12h8"/></svg>
           </span>
         </div>
         <div class="home-shortcut-grid" id="homeShortcutGrid" aria-label="میانبرهای صفحهٔ اصلی"></div>
@@ -1292,8 +1331,8 @@ $('#btnShare').addEventListener('click',()=>runMoreAction(()=>nativeCall('shareC
 $('#btnDownloads').addEventListener('click',()=>runMoreAction(()=>nativeCall('showDownloads')));
 $('#btnToolbox').addEventListener('click',e=>{e.stopPropagation();const panel=$('#toolboxSubmenu');panel.hidden=!panel.hidden;$('#btnToolbox').setAttribute('aria-expanded',String(!panel.hidden));});
 $('#btnPrivate').addEventListener('click',()=>{privateMode=!privateMode;syncMenuToggleStates();nativeCall('setPrivateMode',privateMode);});
-$('#btnTheme').addEventListener('click',()=>runMoreAction(()=>{updateSetting('theme',settings.theme==='dark'?'light':'dark');syncMenuToggleStates();toast(settings.theme==='light'?'پوسته روشن فعال شد':'پوسته تاریک فعال شد');}));
-$('#btnDesktop').addEventListener('click',()=>runMoreAction(()=>nativeCall('toggleDesktopMode')));
+$('#btnTheme').addEventListener('click',()=>{updateSetting('theme',settings.theme==='dark'?'light':'dark');syncMenuToggleStates();toast(settings.theme==='light'?'پوسته روشن فعال شد':'پوسته تاریک فعال شد');});
+$('#btnDesktop').addEventListener('click',()=>nativeCall('toggleDesktopMode'));
 $('#btnQuickBookmarks').addEventListener('click',()=>runMoreAction(()=>nativeCall('showBookmarksAndHistory')));
 $('#btnNewTab').addEventListener('click',()=>runMoreAction(()=>createTab()));
 $('#btnClearData').addEventListener('click',()=>runMoreAction(()=>nativeCall('clearBrowsingData')));
