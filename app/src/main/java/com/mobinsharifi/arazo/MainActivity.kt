@@ -146,9 +146,11 @@ class MainActivity : Activity() {
         }
 
         cleanupStaleUpdateFiles()
-        window.decorView.post {
-            maybeCheckForUpdates()
-            mainHandler.postDelayed(updateCheckRunnable, UPDATE_CHECK_INTERVAL_MS)
+        if (!BuildConfig.DEBUG) {
+            window.decorView.post {
+                maybeCheckForUpdates()
+                mainHandler.postDelayed(updateCheckRunnable, UPDATE_CHECK_INTERVAL_MS)
+            }
         }
     }
 

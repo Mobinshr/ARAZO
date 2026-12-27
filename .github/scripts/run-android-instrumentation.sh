@@ -1,11 +1,44 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-DIAGNOSTICS="${GITHUB_WORKSPACE:-$PWD}/android-api29-diagnostics.txt"
-TEST_LOG="${GITHUB_WORKSPACE:-$PWD}/android-api29-tests.log"
+WORKSPACE="${GITHUB_WORKSPACE:-$PWD}"
+DIAGNOSTICS="$WORKSPACE/android-api29-diagnostics.txt"
+TEST_LOG="$WORKSPACE/android-api29-tests.log"
+LOGCAT="$WORKSPACE/android-api29-logcat.txt"
 mkdir -p "$(dirname "$DIAGNOSTICS")"
 : > "$DIAGNOSTICS"
 : > "$TEST_LOG"
+: > "$LOGCAT"
+
+capture_runtime_diagnostics() {
+  local result="${1:-unknown}"
+  {
+    echo
+    echo "=== Final instrumentation exit code: $result ==="
+    echo "=== ADB devices ==="
+    adb devices -l || true
+    echo "=== ARAZO app/test processes ==="
+    adb shell ps -A | grep -E 'com\.mobinsharifi\.arazo' || true
+    echo "=== Relevant activities ==="
+    adb shell dumpsys activity activities | grep -E 'ResumedActivity|mResumedActivity|com\.mobinsharifi\.arazo' | tail -n 60 || true
+    echo "=== Request thread dumps (SIGQUIT) ==="
+    for package in com.mobinsharifi.arazo.debug com.mobinsharifi.arazo.debug.test; do
+      pids="$(adb shell pidof "$package" 2>/dev/null | tr -d '\r' || true)"
+      for pid in $pids; do
+        echo "SIGQUIT package=$package pid=$pid"
+        adb shell kill -3 "$pid" || true
+      done
+    done
+  } >> "$DIAGNOSTICS" 2>&1
+  sleep 2
+  adb logcat -d -v threadtime > "$LOGCAT" 2>/dev/null || true
+  {
+    echo
+    echo "=== Full logcat saved to android-api29-logcat.txt ==="
+    cat "$LOGCAT"
+  } >> "$DIAGNOSTICS"
+}
+trap 'status=$?; trap - EXIT; capture_runtime_diagnostics "$status"' EXIT
 
 {
   echo "=== ADB server ==="
@@ -29,7 +62,6 @@ mkdir -p "$(dirname "$DIAGNOSTICS")"
   if [ "$boot_complete" != "1" ]; then
     echo "Android emulator did not finish booting."
     adb devices -l || true
-    adb logcat -d -v threadtime || true
     exit 1
   fi
 
@@ -47,23 +79,11 @@ mkdir -p "$(dirname "$DIAGNOSTICS")"
   adb logcat -c || true
 } 2>&1 | tee -a "$DIAGNOSTICS"
 
+echo "=== Run isolated Android API 29 instrumentation suite ==="
 set +e
-timeout --signal=TERM --kill-after=30s 20m ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace > "$TEST_LOG" 2>&1
-test_exit_code=$?
+timeout --signal=TERM --kill-after=30s 20m ./gradlew --no-daemon connectedDebugAndroidTest --stacktrace --console=plain 2>&1 | tee "$TEST_LOG"
+test_exit_code=${PIPESTATUS[0]}
 set -e
 
-cat "$TEST_LOG" | tee -a "$DIAGNOSTICS"
-
-{
-  echo
-  echo "=== Instrumentation result: $test_exit_code ==="
-  echo "=== ADB devices after tests ==="
-  adb devices -l || true
-  echo "=== WebView provider after tests ==="
-  adb shell dumpsys webviewupdate || true
-  echo "=== Android logcat ==="
-  adb logcat -d -v threadtime || true
-} 2>&1 | tee -a "$DIAGNOSTICS"
-
-echo "Android API 29 instrumentation exit code: $test_exit_code"
+echo "Android API 29 instrumentation exit code: $test_exit_code" | tee -a "$DIAGNOSTICS"
 exit "$test_exit_code"

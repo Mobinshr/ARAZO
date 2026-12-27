@@ -92,6 +92,7 @@ jobs:
           path: |
             android-api29-diagnostics.txt
             android-api29-tests.log
+            android-api29-logcat.txt
             app/build/outputs/androidTest-results/connected/**/*.xml
             app/build/reports/androidTests/connected/**
           if-no-files-found: warn

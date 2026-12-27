@@ -11,7 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class BrowserTabLimitInstrumentedTest {
+class BrowserTabLimitInstrumentedTest : BrowserInstrumentedTestBase() {
     private val context by lazy { ApplicationProvider.getApplicationContext<Context>() }
     private val store by lazy { BrowserSessionStore(context) }
     private val uiStore by lazy { BrowserUiSettingsStore(context) }

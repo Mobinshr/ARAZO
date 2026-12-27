@@ -9,7 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 
-class BrowserUiSettingsStoreInstrumentedTest {
+class BrowserUiSettingsStoreInstrumentedTest : BrowserInstrumentedTestBase() {
     private val context by lazy { ApplicationProvider.getApplicationContext<Context>() }
     private val settingsPrefs by lazy {
         context.getSharedPreferences("arazo_html_chrome_settings", Context.MODE_PRIVATE)

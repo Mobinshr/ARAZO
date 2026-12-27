@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-class BrowserSessionStoreInstrumentedTest {
+class BrowserSessionStoreInstrumentedTest : BrowserInstrumentedTestBase() {
     private val store: BrowserSessionStore by lazy {
         BrowserSessionStore(ApplicationProvider.getApplicationContext<Context>())
     }

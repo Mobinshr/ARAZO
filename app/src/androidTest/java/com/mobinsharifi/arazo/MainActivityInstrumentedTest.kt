@@ -16,7 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class MainActivityInstrumentedTest {
+class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
     private val context by lazy { ApplicationProvider.getApplicationContext<Context>() }
     private val sessionStore by lazy { BrowserSessionStore(context) }
     private val uiStore by lazy { BrowserUiSettingsStore(context) }

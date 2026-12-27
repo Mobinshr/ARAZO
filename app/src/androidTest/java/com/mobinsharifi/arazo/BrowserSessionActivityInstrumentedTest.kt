@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-class BrowserSessionActivityInstrumentedTest {
+class BrowserSessionActivityInstrumentedTest : BrowserInstrumentedTestBase() {
     private val context by lazy { ApplicationProvider.getApplicationContext<Context>() }
     private val store by lazy { BrowserSessionStore(context) }
     private val uiStore by lazy { BrowserUiSettingsStore(context) }
