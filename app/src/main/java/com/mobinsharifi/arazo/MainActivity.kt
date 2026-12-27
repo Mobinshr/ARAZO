@@ -1192,7 +1192,7 @@ class MainActivity : Activity() {
             CookieManager.getInstance().setAcceptCookie(false)
             CookieManager.getInstance().flush()
             persistSession()
-            toast("حالت خصوصی روشن شد؛ تاریخچه و تب خصوصی ذخیره نمی‌شوند. کوکی‌های قبلی پاک نمی‌شوند و هنگام مرور خصوصی استفاده نخواهند شد.")
+            toast("حالت خصوصی روشن شد؛ تاریخچه و تب خصوصی ذخیره نمی‌شوند. کوکی‌های قبلی پاک نمی‌شوند و این حالت پروفایل کوکی کاملاً جداگانه‌ای نیست.")
         } else {
             tabs.forEach { tab ->
                 if (tab.isPrivate) {
