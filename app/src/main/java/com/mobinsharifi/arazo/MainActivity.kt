@@ -731,8 +731,9 @@ class MainActivity : Activity() {
         CookieManager.getInstance().setAcceptCookie(!tab.isPrivate)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            @Suppress("DEPRECATION")
-            run { webView.settings.forceDark = if (uiSettings.optString("theme", "dark") == "dark") WebSettings.FORCE_DARK_ON else WebSettings.FORCE_DARK_OFF }
+            webView.settings.forceDark = if (
+                uiSettings.optString("theme", "dark") == "dark"
+            ) WebSettings.FORCE_DARK_ON else WebSettings.FORCE_DARK_OFF
         }
 
         webView.webViewClient = object : WebViewClient() {
