@@ -791,6 +791,7 @@ html[data-theme="light"] #btnTabCount{border-color:#5f6368;color:#202124}
   line-height:1.7;font-weight:400;
 }
 .statusbar{display:none!important}
+body.show-statusbar .statusbar{display:flex!important}
 
 /* Keep retained dialogs and tab controls within the same monochrome palette. */
 .tab-panel,.settings-modal{background:#202124;color:#eee;border-color:#45464a}
@@ -1132,7 +1133,7 @@ const ACCENTS = {
 const DEFAULT_SETTINGS = {
   startupBehavior:'home',newTabBehavior:'home',newTabCustomUrl:'',homePage:HOME_URL,
   theme:'dark',accent:'indigo',density:'normal',pageZoom:100,animations:true,
-  showStatusBar:true,showTabCounter:true,searchEngine:'google',tabCloseWarning:false,
+  showStatusBar:false,showTabCounter:true,searchEngine:'google',tabCloseWarning:false,
   tabPanelHeight:430,keyboardShortcuts:true,developerMode:false,
 };
 const state={tabs:new Map(),activeId:null,canGoBack:false,canGoForward:false,isBookmarked:false};
@@ -1161,7 +1162,8 @@ function applySettings(){
   app.classList.remove('density-compact','density-normal','density-comfortable');
   app.classList.add('density-'+settings.density);
   document.body.classList.add('no-animations');
-  statusbar.style.display=settings.showStatusBar?'':'none';
+  document.body.classList.toggle('show-statusbar',!!settings.showStatusBar);
+  statusbar.style.display='';
   $('#btnTabCount').classList.toggle('counter-hidden',!settings.showTabCounter);
   tabPanel.style.maxHeight=settings.tabPanelHeight+'px';
   $('#themeActionLabel').textContent=settings.theme==='dark'?'پوسته روشن':'پوسته تاریک';
