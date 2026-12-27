@@ -43,7 +43,9 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
             assertTrue(snapshot.optBoolean("ready"))
             assertEquals(1, snapshot.tabsCount())
             assertEquals("dark", snapshot.getJSONObject("settings").getString("theme"))
-            assertEquals(7, snapshot.getJSONArray("sections").length())
+            assertFalse(snapshot.optBoolean("hasSettingsUi"))
+            assertTrue(snapshot.optBoolean("hasAddressInput"))
+            assertTrue(snapshot.optBoolean("hasTabControls"))
             assertTrue(snapshot.getJSONObject("viewport").getDouble("width") > 0.0)
             assertTrue(snapshot.getJSONObject("viewport").getDouble("height") > 0.0)
 
@@ -63,25 +65,22 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
     }
 
     @Test
-    fun settingsModalAndThemeSelectionPersistAcrossActivityRecreation() {
+    fun htmlChromeHasNoSettingsPanelAndThemeTogglePersistsAcrossActivityRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            scenario.awaitChromeSnapshot()
-            scenario.clickChrome("btnSettings")
-            assertTrue(scenario.awaitChromeSnapshot { it.optBoolean("settingsOpen") }.optBoolean("settingsOpen"))
+            val initial = scenario.awaitChromeSnapshot()
+            assertFalse(initial.optBoolean("hasSettingsUi"))
+            assertTrue(initial.optBoolean("hasAddressInput"))
 
-            scenario.evaluateChrome(
-                "document.querySelector('#settingTheme button[data-value=light]').click(); 'changed'"
-            )
-            assertEquals(
-                "light",
-                scenario.awaitChromeSnapshot { it.getJSONObject("settings").optString("theme") == "light" }
-                    .getJSONObject("settings").getString("theme")
-            )
+            scenario.clickChrome("btnTheme")
+            val changed = scenario.awaitChromeSnapshot {
+                it.getJSONObject("settings").optString("theme") == "light"
+            }
+            assertEquals("light", changed.getJSONObject("settings").getString("theme"))
 
             scenario.recreate()
             val restored = scenario.awaitChromeSnapshot()
             assertEquals("light", restored.getJSONObject("settings").getString("theme"))
-            assertFalse(restored.optBoolean("settingsOpen"))
+            assertFalse(restored.optBoolean("hasSettingsUi"))
         }
     }
 
@@ -108,24 +107,18 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
     }
 
     @Test
-    fun searchEngineAndAppearanceControlsExposeTheExpectedChoices() {
+    fun homepageKeepsCoreBrowserControlsWithoutEmbeddedSettings() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val initial = scenario.awaitChromeSnapshot()
+            assertTrue(initial.optBoolean("homeVisible"))
+            assertFalse(initial.optBoolean("hasSettingsUi"))
+            assertTrue(initial.optBoolean("hasAddressInput"))
+            assertTrue(initial.optBoolean("hasTabControls"))
             assertEquals("google", initial.getJSONObject("settings").getString("searchEngine"))
-            scenario.clickChrome("btnSettings")
-            scenario.awaitChromeSnapshot { it.optBoolean("settingsOpen") }
-            val wikipediaOptionExists = scenario.evaluateChrome(
-                "document.querySelector('#settingSearch option[value=wikipedia]') !== null"
-            ) as? Boolean ?: false
-            assertTrue(wikipediaOptionExists)
-            scenario.evaluateChrome(
-                "document.querySelector('#settingSearch').value='wikipedia';document.querySelector('#settingSearch').dispatchEvent(new Event('change'));'changed'"
-            )
-            val updated = scenario.awaitChromeSnapshot {
-                it.getJSONObject("settings").optString("searchEngine") == "wikipedia"
-            }
-            assertEquals("wikipedia", updated.getJSONObject("settings").getString("searchEngine"))
-            assertEquals(6, updated.optInt("accents"))
+
+            scenario.clickChrome("btnHome")
+            val home = scenario.awaitChromeSnapshot { it.optBoolean("homeVisible") }
+            assertTrue(home.optBoolean("homeVisible"))
         }
     }
 }
