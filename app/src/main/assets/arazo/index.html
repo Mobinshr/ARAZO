@@ -353,9 +353,7 @@ svg{width:18px;height:18px;display:block;flex-shrink:0}
   width:7px;height:7px;border-radius:50%;
   background:#22c55e;
   box-shadow:0 0 10px #22c55e;
-  animation:pulse 2s ease-in-out infinite;
 }
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 
 /* ============================================================
    TOAST
@@ -379,328 +377,9 @@ svg{width:18px;height:18px;display:block;flex-shrink:0}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* ============================================================
-   SETTINGS MODAL
-============================================================ */
-.settings-overlay{
-  position:fixed;inset:0;
-  background:rgba(0,0,0,.68);
-  backdrop-filter:blur(8px);
-  display:none;
-  place-items:center;
-  z-index:500;
-  padding:8px;
-  animation:fadeIn .2s ease;
-}
-.settings-overlay.open{display:grid}
-@keyframes fadeIn{from{opacity:0}to{opacity:1}}
-
-.settings-modal{
-  width:min(780px,100%);
-  max-height:min(760px,calc(100vh - 16px));
-  background:var(--surface);
-  border:1px solid var(--border-strong);
-  border-radius:20px;
-  box-shadow:var(--shadow);
-  display:flex;flex-direction:column;
-  overflow:hidden;
-  animation:modalIn .28s cubic-bezier(.2,.9,.3,1.2);
-}
-@keyframes modalIn{
-  from{opacity:0;transform:translateY(16px) scale(.97)}
-  to{opacity:1;transform:none}
-}
-
-.settings-head{
-  display:flex;align-items:center;justify-content:space-between;
-  padding:18px 22px;
-  border-bottom:1px solid var(--border);
-  flex-shrink:0;
-}
-.settings-head h2{font-size:16px;font-weight:700}
-.settings-head .sub{font-size:11px;color:var(--text-dim);font-weight:400;margin-top:2px}
-
-.settings-close{
-  width:32px;height:32px;
-  border:none;background:transparent;
-  color:var(--text-dim);
-  border-radius:9px;
-  display:grid;place-items:center;
-  cursor:pointer;
-  font-size:16px;
-  transition:color .18s;
-}
-.settings-close:hover{color:var(--text)}
-
-.settings-layout{
-  display:flex;
-  flex:1;
-  min-height:0;
-}
-
-.settings-nav{
-  width:184px;
-  flex-shrink:0;
-  border-left:1px solid var(--border);
-  padding:12px 8px;
-  overflow-y:auto;
-  display:flex;
-  flex-direction:column;
-  gap:2px;
-}
-
-.settings-nav-item{
-  display:flex;align-items:center;gap:10px;
-  padding:9px 12px;
-  border-radius:9px;
-  border:none;
-  background:transparent;
-  color:var(--text-dim);
-  font-family:inherit;
-  font-size:12.5px;
-  font-weight:500;
-  cursor:pointer;
-  transition:all .16s ease;
-  text-align:right;
-  width:100%;
-  flex-shrink:0;
-}
-.settings-nav-item:hover{background:var(--glass);color:var(--text)}
-.settings-nav-item.active{
-  background:var(--surface-2);
-  color:var(--text);
-  box-shadow:inset 2px 0 0 var(--accent-1);
-}
-.settings-nav-item svg{width:16px;height:16px;flex-shrink:0}
-
-.settings-content{
-  flex:1;
-  overflow-y:auto;
-  padding:8px 26px 22px;
-  min-width:0;
-}
-
-.settings-pane{display:none}
-.settings-pane.active{display:block;animation:paneIn .22s ease}
-@keyframes paneIn{
-  from{opacity:0;transform:translateX(-8px)}
-  to{opacity:1;transform:none}
-}
-
-.settings-section{
-  padding:18px 0;
-  border-bottom:1px solid var(--border);
-}
-.settings-section:last-child{border-bottom:none}
-
-.settings-section h3{
-  font-size:11.5px;font-weight:700;
-  color:var(--text-dim);
-  letter-spacing:.5px;
-  margin-bottom:14px;
-  text-transform:uppercase;
-}
-
-.setting-row{
-  display:flex;align-items:center;justify-content:space-between;
-  gap:16px;
-  padding:11px 0;
-}
-.setting-row .info{min-width:0;flex:1}
-.setting-row .label{font-size:13px;font-weight:500}
-.setting-row .desc{font-size:10.5px;color:var(--text-dim);margin-top:3px;line-height:1.5}
-
-.segmented{
-  display:flex;gap:4px;
-  padding:4px;
-  background:var(--surface-2);
-  border-radius:10px;
-  border:1px solid var(--border);
-  flex-shrink:0;
-}
-.segmented button{
-  padding:6px 14px;
-  border:none;background:transparent;
-  color:var(--text-dim);
-  font-family:inherit;font-size:12px;font-weight:500;
-  border-radius:7px;
-  cursor:pointer;
-  transition:all .18s;
-  white-space:nowrap;
-}
-.segmented button.active{
-  background:var(--grad);
-  color:#fff;
-  box-shadow:0 4px 14px -4px rgba(168,85,247,.6);
-}
-.segmented button:hover:not(.active){color:var(--text)}
-
-.accent-list{display:flex;gap:7px;flex-shrink:0}
-.accent-swatch{
-  width:26px;height:26px;
-  border-radius:9px;
-  border:2px solid transparent;
-  cursor:pointer;
-  transition:all .18s;
-  padding:0;
-}
-.accent-swatch:hover{transform:scale(1.12)}
-.accent-swatch.active{
-  border-color:#fff;
-  box-shadow:0 0 0 2px var(--surface),0 0 14px currentColor;
-}
-
-.settings-select,
-.settings-input{
-  padding:8px 12px;
-  background:var(--surface-2);
-  border:1px solid var(--border);
-  border-radius:9px;
-  color:var(--text);
-  font-family:inherit;font-size:12.5px;
-  outline:none;
-  transition:border-color .2s;
-  flex-shrink:0;
-}
-.settings-select:focus,
-.settings-input:focus{border-color:var(--accent-1)}
-.settings-input{
-  width:200px;
-  direction:ltr;text-align:left;
-}
-.settings-input::placeholder{color:var(--text-dim);direction:rtl;text-align:right}
-
-.slider-wrap{
-  display:flex;align-items:center;gap:10px;
-  flex-shrink:0;
-}
-.slider-wrap input[type=range]{
-  width:130px;
-  accent-color:var(--accent-1);
-  cursor:pointer;
-}
-.slider-wrap .val{
-  font-size:12px;font-weight:600;
-  min-width:44px;text-align:left;
-  color:var(--text-dim);
-  direction:ltr;
-}
-
-.switch{
-  position:relative;
-  width:42px;height:24px;
-  display:inline-block;
-  flex-shrink:0;
-  direction:ltr;
-}
-.switch input{opacity:0;width:0;height:0}
-.switch span{
-  position:absolute;inset:0;
-  background:var(--surface-3);
-  border:1px solid var(--border-strong);
-  border-radius:99px;
-  cursor:pointer;
-  transition:all .22s;
-}
-.switch span::before{
-  content:'';
-  position:absolute;
-  top:50%;left:3px;
-  width:16px;height:16px;
-  background:#fff;
-  border-radius:50%;
-  transform:translateY(-50%);
-  transition:all .22s cubic-bezier(.2,.9,.3,1.2);
-}
-.switch input:checked + span{
-  background:var(--grad);
-  border-color:transparent;
-}
-.switch input:checked + span::before{left:calc(100% - 19px)}
-
-.btn-primary{
-  padding:9px 18px;
-  border:none;
-  background:var(--grad);
-  color:#fff;
-  border-radius:10px;
-  font-family:inherit;font-size:12.5px;font-weight:600;
-  cursor:pointer;
-  transition:all .18s;
-  flex-shrink:0;
-  box-shadow:0 6px 18px -6px rgba(168,85,247,.7);
-}
-.btn-primary:hover{transform:translateY(-1px);filter:brightness(1.1)}
-.btn-primary:active{transform:scale(.97)}
-
-.btn-danger{
-  padding:9px 18px;
-  border:1px solid rgba(239,68,68,.3);
-  background:rgba(239,68,68,.1);
-  color:#ef4444;
-  border-radius:10px;
-  font-family:inherit;font-size:12.5px;font-weight:600;
-  cursor:pointer;
-  transition:all .18s;
-  flex-shrink:0;
-}
-.btn-danger:hover{background:rgba(239,68,68,.2);border-color:rgba(239,68,68,.5)}
-
-.about-card{
-  display:flex;align-items:center;gap:16px;
-  padding:18px;
-  background:var(--glass);
-  border:1px solid var(--border);
-  border-radius:14px;
-  margin-bottom:14px;
-}
-.about-logo{
-  width:52px;height:52px;
-  border-radius:16px;
-  background:var(--grad);
-  display:grid;place-items:center;
-  color:#fff;font-size:24px;font-weight:700;
-  box-shadow:0 10px 26px -8px rgba(168,85,247,.8);
-  flex-shrink:0;
-}
-.about-info h4{font-size:15px;font-weight:700;margin-bottom:3px}
-.about-info p{font-size:11.5px;color:var(--text-dim);line-height:1.6}
-
-.kv-row{
-  display:flex;justify-content:space-between;
-  padding:9px 0;
-  font-size:12px;
-  border-bottom:1px solid var(--border);
-}
-.kv-row:last-child{border-bottom:none}
-.kv-row .k{color:var(--text-dim)}
-.kv-row .v{font-weight:600;direction:ltr}
-
-/* ============================================================
    RESPONSIVE
 ============================================================ */
-@media (max-width:760px){
-  .settings-layout{flex-direction:column}
-  .settings-nav{
-    width:100%;
-    flex-direction:row;
-    overflow-x:auto;
-    border-left:none;
-    border-bottom:1px solid var(--border);
-    padding:8px;
-  }
-  .settings-nav-item{
-    width:auto;
-    flex-shrink:0;
-    white-space:nowrap;
-  }
-  .settings-nav-item.active{box-shadow:none}
-  .settings-content{padding:8px 18px 18px}
-  .setting-row{flex-wrap:wrap}
-  .settings-input{width:100%}
-  .settings-select{width:100%}
-  .segmented{width:100%}
-  .segmented button{flex:1}
-}
+
 
 @media (max-width:720px){
   .toolbar{padding:7px 6px;gap:2px;min-height:48px}
@@ -723,8 +402,6 @@ svg{width:18px;height:18px;display:block;flex-shrink:0}
   .icon-btn{width:25px;height:29px}
   .address-wrap{padding:0 5px;gap:3px}
   .address-badge{display:none}
-  .settings-head .sub{font-size:10px}
-  .settings-nav-item{padding:8px 9px;font-size:11px}
 }
 
 /* Android native WebView is positioned beneath this transparent viewport. */
@@ -732,9 +409,11 @@ html,body{background:transparent;}
 .app{background:transparent!important;}
 .viewport{background:transparent!important;}
 #btnStar.bookmarked{color:var(--accent-1);background:var(--glass);}
-#btnSettings.active{color:var(--accent-1);}
+
 .counter-hidden .tab-count-num{display:none!important}
 .counter-hidden::before{content:'▢';font-size:18px;line-height:1}
+/* Static chrome avoids perpetual WebView frame callbacks in Android instrumentation. */
+*,*::before,*::after{animation:none!important;transition:none!important;}
 </style>
 </head>
 <body>
@@ -780,9 +459,7 @@ html,body{background:transparent;}
       <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
     </button>
 
-    <button class="icon-btn" id="btnSettings" title="تنظیمات (Ctrl+,)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-    </button>
+    
   </div>
 
   <!-- ================= TAB MANAGER PANEL ================= -->
@@ -815,334 +492,7 @@ html,body{background:transparent;}
 
 </div>
 
-<!-- ================= SETTINGS MODAL ================= -->
-<div class="settings-overlay" id="settingsOverlay">
-  <div class="settings-modal">
 
-    <div class="settings-head">
-      <div>
-        <h2>تنظیمات</h2>
-        <div class="sub">شخصی‌سازی کامل مرورگر ARAZO</div>
-      </div>
-      <button class="settings-close" id="settingsClose" title="بستن (Esc)">✕</button>
-    </div>
-
-    <div class="settings-layout">
-
-      <!-- ============ SIDEBAR NAV ============ -->
-      <nav class="settings-nav" id="settingsNav">
-        <button class="settings-nav-item active" data-pane="general">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-          <span>عمومی</span>
-        </button>
-        <button class="settings-nav-item" data-pane="appearance">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
-          <span>ظاهر</span>
-        </button>
-        <button class="settings-nav-item" data-pane="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <span>جستجو</span>
-        </button>
-        <button class="settings-nav-item" data-pane="tabs">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>
-          <span>تب‌ها</span>
-        </button>
-        <button class="settings-nav-item" data-pane="privacy">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          <span>حریم خصوصی</span>
-        </button>
-        <button class="settings-nav-item" data-pane="advanced">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>
-          <span>پیشرفته</span>
-        </button>
-        <button class="settings-nav-item" data-pane="about">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-          <span>درباره</span>
-        </button>
-      </nav>
-
-      <!-- ============ CONTENT PANES ============ -->
-      <div class="settings-content" id="settingsContent">
-
-        <!-- ========== GENERAL ========== -->
-        <div class="settings-pane active" data-pane="general">
-          <div class="settings-section">
-            <h3>راه‌اندازی</h3>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">رفتار هنگام شروع</div>
-                <div class="desc">وقتی مرورگر باز می‌شود چه اتفاقی بیفتد</div>
-              </div>
-              <div class="segmented" id="settingStartup">
-                <button data-value="home">صفحه اصلی</button>
-                <button data-value="restore">بازگردانی نشست</button>
-                <button data-value="blank">صفحه خالی</button>
-              </div>
-            </div>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">رفتار تب جدید</div>
-                <div class="desc">وقتی روی + کلیک می‌کنید</div>
-              </div>
-              <select class="settings-select" id="settingNewTab">
-                <option value="home">صفحه اصلی</option>
-                <option value="blank">صفحه خالی</option>
-                <option value="custom">آدرس دلخواه</option>
-              </select>
-            </div>
-
-            <div class="setting-row" id="newTabCustomRow" style="display:none">
-              <div class="info">
-                <div class="label">آدرس دلخواه</div>
-                <div class="desc">آدرسی که در تب جدید باز می‌شود</div>
-              </div>
-              <input class="settings-input" id="settingNewTabCustom" type="text" placeholder="https://example.com" spellcheck="false">
-            </div>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">صفحه خانه</div>
-                <div class="desc">خالی = صفحه اصلی ARAZO</div>
-              </div>
-              <input class="settings-input" id="settingHome" type="text" placeholder="arazo://home" spellcheck="false">
-            </div>
-          </div>
-        </div>
-
-        <!-- ========== APPEARANCE ========== -->
-        <div class="settings-pane" data-pane="appearance">
-          <div class="settings-section">
-            <h3>پوسته</h3>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">حالت نمایش</div>
-                <div class="desc">تاریک یا روشن</div>
-              </div>
-              <div class="segmented" id="settingTheme">
-                <button data-value="dark">تاریک</button>
-                <button data-value="light">روشن</button>
-              </div>
-            </div>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">رنگ لهجه</div>
-                <div class="desc">رنگ اصلی رابط کاربری</div>
-              </div>
-              <div class="accent-list" id="settingAccent"></div>
-            </div>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">چگالی رابط</div>
-                <div class="desc">فشرده، معمولی یا راحت</div>
-              </div>
-              <div class="segmented" id="settingDensity">
-                <button data-value="compact">فشرده</button>
-                <button data-value="normal">معمولی</button>
-                <button data-value="comfortable">راحت</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="settings-section">
-            <h3>صفحه نمایش</h3>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">زوم صفحه</div>
-                <div class="desc">بزرگ‌نمایی محتوای وب‌سایت‌ها</div>
-              </div>
-              <div class="slider-wrap">
-                <input type="range" id="settingZoom" min="80" max="150" step="5">
-                <span class="val" id="settingZoomVal">100%</span>
-              </div>
-            </div>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">انیمیشن‌ها</div>
-                <div class="desc">افکت‌های حرکتی رابط کاربری</div>
-              </div>
-              <label class="switch">
-                <input type="checkbox" id="settingAnimations">
-                <span></span>
-              </label>
-            </div>
-          </div>
-
-          <div class="settings-section">
-            <h3>اجزای رابط</h3>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">نوار وضعیت</div>
-                <div class="desc">نمایش نوار پایین صفحه</div>
-              </div>
-              <label class="switch">
-                <input type="checkbox" id="settingStatusBar">
-                <span></span>
-              </label>
-            </div>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">شمارنده تب‌ها</div>
-                <div class="desc">نمایش عدد تعداد تب‌های باز در نوار ابزار</div>
-              </div>
-              <label class="switch">
-                <input type="checkbox" id="settingTabCounter">
-                <span></span>
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <!-- ========== SEARCH ========== -->
-        <div class="settings-pane" data-pane="search">
-          <div class="settings-section">
-            <h3>موتور جستجو</h3>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">موتور پیش‌فرض</div>
-                <div class="desc">برای جستجو در نوار آدرس استفاده می‌شود</div>
-              </div>
-              <select class="settings-select" id="settingSearch">
-                <option value="google">گوگل</option>
-                <option value="bing">بینگ</option>
-                <option value="duckduckgo">داک‌داک‌گو</option>
-                <option value="wikipedia">ویکی‌پدیا</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <!-- ========== TABS ========== -->
-        <div class="settings-pane" data-pane="tabs">
-          <div class="settings-section">
-            <h3>مدیریت تب‌ها</h3>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">هشدار بستن تب</div>
-                <div class="desc">قبل از بستن هر تب تأیید بگیر</div>
-              </div>
-              <label class="switch">
-                <input type="checkbox" id="settingTabCloseWarning">
-                <span></span>
-              </label>
-            </div>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">ارتفاع پنل تب‌ها</div>
-                <div class="desc">حداکثر ارتفاع لیست تب‌های باز</div>
-              </div>
-              <div class="slider-wrap">
-                <input type="range" id="settingTabPanelHeight" min="260" max="520" step="20">
-                <span class="val" id="settingTabPanelHeightVal">430px</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ========== PRIVACY ========== -->
-        <div class="settings-pane" data-pane="privacy">
-          <div class="settings-section">
-            <h3>داده‌های مرور</h3>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">پاک کردن داده‌های مرور</div>
-                <div class="desc">بستن تب‌های اضافی، بازگرداندن تب فعال به صفحه اصلی و پاک کردن نشست ذخیره‌شده</div>
-              </div>
-              <button class="btn-danger" id="btnClearBrowsing">پاک کردن</button>
-            </div>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">بازنشانی همه تنظیمات</div>
-                <div class="desc">بازگرداندن تمام گزینه‌ها به حالت پیش‌فرض</div>
-              </div>
-              <button class="btn-danger" id="btnResetSettings">بازنشانی</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- ========== ADVANCED ========== -->
-        <div class="settings-pane" data-pane="advanced">
-          <div class="settings-section">
-            <h3>دسترسی‌پذیری</h3>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">میانبرهای صفحه‌کلید</div>
-                <div class="desc">Ctrl+T، Ctrl+W، Ctrl+L، F5، Alt+←/→</div>
-              </div>
-              <label class="switch">
-                <input type="checkbox" id="settingShortcuts">
-                <span></span>
-              </label>
-            </div>
-          </div>
-
-          <div class="settings-section">
-            <h3>مرور پیشرفته</h3>
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">نمایش دسکتاپ</div>
-                <div class="desc">درخواست نسخه دسکتاپ وب‌سایت بازشده</div>
-              </div>
-              <button class="btn-primary" id="btnDesktopMode" type="button">تغییر حالت</button>
-            </div>
-          </div>
-
-          <div class="settings-section">
-            <h3>توسعه‌دهنده</h3>
-
-            <div class="setting-row">
-              <div class="info">
-                <div class="label">حالت توسعه‌دهنده</div>
-                <div class="desc">افزودن نشانگر DEV و ثبت رویدادها در کنسول</div>
-              </div>
-              <label class="switch">
-                <input type="checkbox" id="settingDeveloper">
-                <span></span>
-              </label>
-            </div>
-          </div>
-        </div>
-
-        <!-- ========== ABOUT ========== -->
-        <div class="settings-pane" data-pane="about">
-          <div class="settings-section">
-            <h3>درباره ARAZO</h3>
-
-            <div class="about-card">
-              <div class="about-logo">A</div>
-              <div class="about-info">
-                <h4>ARAZO</h4>
-                <p>یک مرورگر اندرویدی با رابط فارسی و موتور نمایش بومی Android System WebView.</p>
-              </div>
-            </div>
-
-            <div class="kv-row"><span class="k">نسخه</span><span class="v" id="aboutVersion">نسخهٔ نصب‌شده</span></div>
-            <div class="kv-row"><span class="k">موتور</span><span class="v">Android System WebView</span></div>
-            <div class="kv-row"><span class="k">فونت</span><span class="v">Vazirmatn</span></div>
-            <div class="kv-row"><span class="k">زبان</span><span class="v">فارسی (RTL)</span></div>
-            <div class="kv-row"><span class="k">ذخیره‌سازی</span><span class="v">ذخیره‌سازی امن اندروید</span></div>
-            <button class="btn-primary" id="btnCheckUpdates" type="button" style="width:100%;margin-top:16px">بررسی به‌روزرسانی</button>
-          </div>
-        </div>
-
-      </div>
-    </div>
-  </div>
-</div>
 
 <div class="toast" id="toast"></div>
 
@@ -1177,7 +527,6 @@ const addressInput=$('#addressInput'),lockIcon=$('#lockIcon'),addressBadge=$('#a
 const statusText=$('#statusText'),statusUrl=$('#statusUrl'),statusbar=$('#statusbar');
 const toastEl=$('#toast'),tabPanel=$('#tabPanel'),tabList=$('#tabList');
 const panelCount=$('#panelCount'),tabCountNum=$('#tabCountNum');
-const settingsOverlay=$('#settingsOverlay');
 let toastTimer=null,viewportTimer=0;
 function bridge(){return window.NativeBrowser||null;}
 function nativeCall(name,...args){const b=bridge();if(b&&typeof b[name]==='function'){try{return b[name](...args);}catch(e){console.warn('[ARAZO] bridge call failed',name,e);}}return null;}
@@ -1195,13 +544,11 @@ function applySettings(){
   statusbar.style.display=settings.showStatusBar?'':'none';
   $('#btnTabCount').classList.toggle('counter-hidden',!settings.showTabCounter);
   tabPanel.style.maxHeight=settings.tabPanelHeight+'px';
-  $('#btnSettings').classList.toggle('active',settings.developerMode);
   nativeCall('applySettings',JSON.stringify(settings));
   scheduleViewportSync();
 }
 function escapeHtml(str){return String(str).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function normalizeUrl(input){let u=(input||'').trim();if(!u)return HOME_URL;if(u.toLowerCase()===HOME_URL)return HOME_URL;if(/^about:blank$/i.test(u))return 'about:blank';if(/^https?:\/\//i.test(u))return u;if(/^[\w-]+(\.[\w-]+)+(\/[^\s]*)?$/.test(u)&&!/\s/.test(u))return 'https://'+u;return (SEARCH_ENGINES[settings.searchEngine]||SEARCH_ENGINES.google)+encodeURIComponent(u);}
-function normalizeHome(value){const v=(value||'').trim();if(!v||v===HOME_URL||v.toLowerCase()==='home')return HOME_URL;if(/^https?:\/\//i.test(v))return v;if(/^[\w-]+(\.[\w-]+)+/.test(v))return 'https://'+v;return HOME_URL;}
 function domainOf(url){try{return new URL(url).hostname.replace(/^www\./,'');}catch(e){return url;}}
 function currentTab(){return state.tabs.get(state.activeId)||null;}
 function updateAddress(){const tab=currentTab();if(!tab)return;const isHome=!!tab.isHome;const url=tab.url||'';addressInput.value=isHome||url==='about:blank'?'':url;const secure=url.toLowerCase().startsWith('https://');lockIcon.classList.toggle('insecure',!isHome&&!secure);addressBadge.textContent=isHome?'ARAZO':(url==='about:blank'?'خالی':(secure?'امن':'نامطمئن'))+(settings.developerMode?' · DEV':'');addressBadge.style.background=isHome?'rgba(99,102,241,.16)':(secure?'rgba(34,197,94,.16)':'rgba(245,158,11,.16)');addressBadge.style.color=isHome?'#a5b4fc':(secure?'#4ade80':'#fbbf24');statusUrl.textContent=isHome?'':url;$('#btnStar').classList.toggle('bookmarked',!!state.isBookmarked);}
@@ -1220,34 +567,20 @@ function startProgress(){progressEl.style.transition='none';progressEl.style.wid
 function setProgress(percent,status){const n=Math.max(0,Math.min(100,Number(percent)||0));progressEl.style.transition='width .15s ease';progressEl.style.width=n+'%';progressEl.style.opacity=n>=100?'0':'1';if(status)statusText.textContent=status;}
 function finishProgress(status='آماده'){setProgress(100,status);setTimeout(()=>{progressEl.style.width='0%';},220);}
 function toast(msg){toastEl.textContent=String(msg||'');toastEl.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.remove('show'),2200);}
-function openTabPanel(){settingsOverlay.classList.remove('open');tabPanel.classList.add('open');nativeCall('setOverlayState',false,true);scheduleViewportSync();}
-function closeTabPanel(){tabPanel.classList.remove('open');nativeCall('setOverlayState',settingsOverlay.classList.contains('open'),false);scheduleViewportSync();}
-function openSettings(){syncSettingsUI();closeTabPanel();settingsOverlay.classList.add('open');nativeCall('setOverlayState',true,false);scheduleViewportSync();}
-function closeSettings(){settingsOverlay.classList.remove('open');nativeCall('setOverlayState',false,tabPanel.classList.contains('open'));scheduleViewportSync();}
-function handleAndroidBack(){if(settingsOverlay.classList.contains('open')){closeSettings();return true;}if(tabPanel.classList.contains('open')){closeTabPanel();return true;}return false;}
+function openTabPanel(){tabPanel.classList.add('open');nativeCall('setOverlayState',false,true);scheduleViewportSync();}
+function closeTabPanel(){tabPanel.classList.remove('open');nativeCall('setOverlayState',false,false);scheduleViewportSync();}
+function handleAndroidBack(){if(tabPanel.classList.contains('open')){closeTabPanel();return true;}return false;}
 function syncViewportBounds(){const r=viewport.getBoundingClientRect();nativeCall('setViewportBounds',r.left,r.top,r.width,r.height);}
 function scheduleViewportSync(){clearTimeout(viewportTimer);viewportTimer=setTimeout(syncViewportBounds,40);}
 function nativeState(json){try{const data=typeof json==='string'?JSON.parse(json):json;state.tabs.clear();(data.tabs||[]).forEach(t=>state.tabs.set(Number(t.id),{...t,id:Number(t.id)}));state.activeId=Number(data.activeId);state.canGoBack=!!data.canGoBack;state.canGoForward=!!data.canGoForward;state.isBookmarked=!!data.isBookmarked;const tab=currentTab();home.style.display=tab&&tab.isHome?'block':'none';updateAddress();updateNavButtons();renderTabs();}catch(e){console.warn('[ARAZO] state sync error',e);}}
 function nativeProgress(percent,status){setProgress(percent,status);}
 function nativeToast(message){toast(message);}
-function buildAccentSwatches(){const el=$('#settingAccent');el.innerHTML='';for(const [key,val] of Object.entries(ACCENTS)){const sw=document.createElement('button');sw.className='accent-swatch'+(key===settings.accent?' active':'');sw.type='button';sw.title=val.name;sw.style.background=`linear-gradient(135deg,${val.c1},${val.c2} 50%,${val.c3})`;sw.style.color=val.c2;sw.setAttribute('aria-label',val.name);sw.addEventListener('click',()=>{settings.accent=key;saveSettings();applySettings();buildAccentSwatches();});el.appendChild(sw);}}
-function setSegmented(id,value){document.querySelectorAll(`#${id} button`).forEach(b=>b.classList.toggle('active',b.dataset.value===value));}
-function syncSettingsUI(){setSegmented('settingStartup',settings.startupBehavior);setSegmented('settingTheme',settings.theme);setSegmented('settingDensity',settings.density);$('#settingNewTab').value=settings.newTabBehavior;$('#settingNewTabCustom').value=settings.newTabCustomUrl;$('#newTabCustomRow').style.display=settings.newTabBehavior==='custom'?'':'none';$('#settingHome').value=settings.homePage===HOME_URL?'':settings.homePage;$('#settingSearch').value=settings.searchEngine;$('#settingZoom').value=settings.pageZoom;$('#settingZoomVal').textContent=settings.pageZoom+'%';$('#settingAnimations').checked=settings.animations;$('#settingStatusBar').checked=settings.showStatusBar;$('#settingTabCounter').checked=settings.showTabCounter;$('#settingTabCloseWarning').checked=settings.tabCloseWarning;$('#settingTabPanelHeight').value=settings.tabPanelHeight;$('#settingTabPanelHeightVal').textContent=settings.tabPanelHeight+'px';$('#settingShortcuts').checked=settings.keyboardShortcuts;$('#settingDeveloper').checked=settings.developerMode;buildAccentSwatches();}
-function clearBrowsingData(){nativeCall('clearBrowsingData');}
-function resetAllSettings(){if(!window.confirm('همه تنظیمات به حالت پیش‌فرض بازگردد؟'))return;settings={...DEFAULT_SETTINGS};saveSettings();applySettings();syncSettingsUI();toast('تنظیمات بازنشانی شد');}
-function closeAllTransientUi(){closeSettings();closeTabPanel();}
 addressInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();navigate(addressInput.value);}});
 addressInput.addEventListener('focus',()=>addressInput.select());
-$('#btnBack').addEventListener('click',goBack);$('#btnForward').addEventListener('click',goForward);$('#btnRefresh').addEventListener('click',reloadTab);$('#btnHome').addEventListener('click',showHome);$('#btnStar').addEventListener('click',toggleBookmark);$('#btnTabCount').addEventListener('click',e=>{e.stopPropagation();if(tabPanel.classList.contains('open'))closeTabPanel();else openTabPanel();});$('#btnNewTab').addEventListener('click',()=>createTab());$('#btnBookmarks').addEventListener('click',()=>{closeTabPanel();nativeCall('showBookmarks');});$('#btnHistory').addEventListener('click',()=>{closeTabPanel();nativeCall('showHistory');});$('#btnDesktopMode').addEventListener('click',()=>nativeCall('toggleDesktopMode'));$('#btnCheckUpdates').addEventListener('click',()=>nativeCall('checkForUpdates'));$('#btnTheme').addEventListener('click',()=>{settings.theme=settings.theme==='dark'?'light':'dark';saveSettings();applySettings();syncSettingsUI();toast(settings.theme==='light'?'پوسته روشن فعال شد ☀️':'پوسته تاریک فعال شد 🌙');});$('#btnSettings').addEventListener('click',openSettings);$('#settingsClose').addEventListener('click',closeSettings);settingsOverlay.addEventListener('click',e=>{if(e.target===settingsOverlay)closeSettings();});
-$('#settingsNav').addEventListener('click',e=>{const btn=e.target.closest('.settings-nav-item');if(!btn)return;const pane=btn.dataset.pane;document.querySelectorAll('.settings-nav-item').forEach(b=>b.classList.toggle('active',b===btn));document.querySelectorAll('.settings-pane').forEach(p=>p.classList.toggle('active',p.dataset.pane===pane));scheduleViewportSync();});
-document.querySelectorAll('#settingStartup button').forEach(b=>b.addEventListener('click',()=>{settings.startupBehavior=b.dataset.value;saveSettings();setSegmented('settingStartup',settings.startupBehavior);}));
-$('#settingNewTab').addEventListener('change',e=>{settings.newTabBehavior=e.target.value;saveSettings();$('#newTabCustomRow').style.display=settings.newTabBehavior==='custom'?'':'none';});$('#settingNewTabCustom').addEventListener('change',e=>{settings.newTabCustomUrl=e.target.value.trim();saveSettings();});$('#settingHome').addEventListener('change',e=>{settings.homePage=normalizeHome(e.target.value);saveSettings();e.target.value=settings.homePage===HOME_URL?'':settings.homePage;toast('صفحه خانه به‌روزرسانی شد');});
-document.querySelectorAll('#settingTheme button').forEach(b=>b.addEventListener('click',()=>{settings.theme=b.dataset.value;saveSettings();applySettings();syncSettingsUI();}));document.querySelectorAll('#settingDensity button').forEach(b=>b.addEventListener('click',()=>{settings.density=b.dataset.value;saveSettings();applySettings();syncSettingsUI();}));
-$('#settingZoom').addEventListener('input',e=>{settings.pageZoom=parseInt(e.target.value,10);$('#settingZoomVal').textContent=settings.pageZoom+'%';saveSettings();nativeCall('applySettings',JSON.stringify(settings));});$('#settingAnimations').addEventListener('change',e=>{settings.animations=e.target.checked;saveSettings();applySettings();});$('#settingStatusBar').addEventListener('change',e=>{settings.showStatusBar=e.target.checked;saveSettings();applySettings();});$('#settingTabCounter').addEventListener('change',e=>{settings.showTabCounter=e.target.checked;saveSettings();applySettings();});
-$('#settingSearch').addEventListener('change',e=>{settings.searchEngine=e.target.value;saveSettings();toast('موتور جستجو تغییر کرد');});$('#settingTabCloseWarning').addEventListener('change',e=>{settings.tabCloseWarning=e.target.checked;saveSettings();});$('#settingTabPanelHeight').addEventListener('input',e=>{settings.tabPanelHeight=parseInt(e.target.value,10);$('#settingTabPanelHeightVal').textContent=settings.tabPanelHeight+'px';tabPanel.style.maxHeight=settings.tabPanelHeight+'px';saveSettings();});$('#btnClearBrowsing').addEventListener('click',clearBrowsingData);$('#btnResetSettings').addEventListener('click',resetAllSettings);$('#settingShortcuts').addEventListener('change',e=>{settings.keyboardShortcuts=e.target.checked;saveSettings();});$('#settingDeveloper').addEventListener('change',e=>{settings.developerMode=e.target.checked;saveSettings();applySettings();toast(settings.developerMode?'حالت توسعه‌دهنده فعال شد':'حالت توسعه‌دهنده غیرفعال شد');});
-document.addEventListener('click',e=>{if(!tabPanel.contains(e.target)&&!e.target.closest('#btnTabCount'))closeTabPanel();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){handleAndroidBack();return;}if(settingsOverlay.classList.contains('open')||!settings.keyboardShortcuts)return;const ctrl=e.ctrlKey||e.metaKey;if(ctrl&&e.key.toLowerCase()==='t'){e.preventDefault();createTab();}if(ctrl&&e.key.toLowerCase()==='w'){e.preventDefault();const t=currentTab();if(t)closeTab(t.id);}if(ctrl&&e.key.toLowerCase()==='l'){e.preventDefault();addressInput.focus();}if(ctrl&&e.key===','){e.preventDefault();openSettings();}if(e.key==='F5'){e.preventDefault();reloadTab();}if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();goBack();}if(e.altKey&&e.key==='ArrowRight'){e.preventDefault();goForward();}});
-window.addEventListener('resize',scheduleViewportSync);window.addEventListener('orientationchange',scheduleViewportSync);window.arazoNativeState=nativeState;window.arazoNativeProgress=nativeProgress;window.arazoNativeToast=nativeToast;window.closeSettings=closeSettings;window.closeTabPanel=closeTabPanel;window.handleAndroidBack=handleAndroidBack;window.syncArazoViewport=syncViewportBounds;window.__arazoTestSnapshot=()=>({ready:!!bridge()&&state.tabs.size>0,tabs:[...state.tabs.values()],activeId:state.activeId,canGoBack:state.canGoBack,canGoForward:state.canGoForward,isBookmarked:state.isBookmarked,settings:{...settings},settingsOpen:settingsOverlay.classList.contains('open'),tabsOpen:tabPanel.classList.contains('open'),viewport:{width:viewport.getBoundingClientRect().width,height:viewport.getBoundingClientRect().height},sections:[...document.querySelectorAll('.settings-pane')].map(p=>p.dataset.pane),accents:document.querySelectorAll('.accent-swatch').length});window.__arazoTestClick=function(id){var element=document.getElementById(id);if(element){element.click();}};
-loadSettings();applySettings();syncSettingsUI();$('#aboutVersion').textContent=(bridge()&&typeof bridge().versionName==='function'?bridge().versionName():'نسخهٔ نصب‌شده');
+$('#btnBack').addEventListener('click',goBack);$('#btnForward').addEventListener('click',goForward);$('#btnRefresh').addEventListener('click',reloadTab);$('#btnHome').addEventListener('click',showHome);$('#btnStar').addEventListener('click',toggleBookmark);$('#btnTabCount').addEventListener('click',e=>{e.stopPropagation();if(tabPanel.classList.contains('open'))closeTabPanel();else openTabPanel();});$('#btnNewTab').addEventListener('click',()=>createTab());$('#btnBookmarks').addEventListener('click',()=>{closeTabPanel();nativeCall('showBookmarks');});$('#btnHistory').addEventListener('click',()=>{closeTabPanel();nativeCall('showHistory');});$('#btnTheme').addEventListener('click',()=>{settings.theme=settings.theme==='dark'?'light':'dark';saveSettings();applySettings();toast(settings.theme==='light'?'پوسته روشن فعال شد ☀️':'پوسته تاریک فعال شد 🌙');});
+document.addEventListener('click',e=>{if(!tabPanel.contains(e.target)&&!e.target.closest('#btnTabCount'))closeTabPanel();});document.addEventListener('keydown',e=>{if(e.key==='Escape'){handleAndroidBack();return;}if(!settings.keyboardShortcuts)return;const ctrl=e.ctrlKey||e.metaKey;if(ctrl&&e.key.toLowerCase()==='t'){e.preventDefault();createTab();}if(ctrl&&e.key.toLowerCase()==='w'){e.preventDefault();const t=currentTab();if(t)closeTab(t.id);}if(ctrl&&e.key.toLowerCase()==='l'){e.preventDefault();addressInput.focus();}if(e.key==='F5'){e.preventDefault();reloadTab();}if(e.altKey&&e.key==='ArrowLeft'){e.preventDefault();goBack();}if(e.altKey&&e.key==='ArrowRight'){e.preventDefault();goForward();}});
+window.addEventListener('resize',scheduleViewportSync);window.addEventListener('orientationchange',scheduleViewportSync);window.arazoNativeState=nativeState;window.arazoNativeProgress=nativeProgress;window.arazoNativeToast=nativeToast;window.closeTabPanel=closeTabPanel;window.handleAndroidBack=handleAndroidBack;window.syncArazoViewport=syncViewportBounds;window.__arazoTestSnapshot=()=>({ready:!!bridge()&&state.tabs.size>0,tabs:[...state.tabs.values()],activeId:state.activeId,canGoBack:state.canGoBack,canGoForward:state.canGoForward,isBookmarked:state.isBookmarked,settings:{...settings},tabsOpen:tabPanel.classList.contains('open'),viewport:{width:viewport.getBoundingClientRect().width,height:viewport.getBoundingClientRect().height},hasSettingsUi:!!document.querySelector('#settingsOverlay,#btnSettings'),hasAddressInput:!!document.querySelector('#addressInput'),hasTabControls:!!document.querySelector('#btnTabCount'),homeVisible:home.style.display!=='none',animationsDisabled:getComputedStyle(document.querySelector('.status-dot')).animationName==='none'});window.__arazoTestClick=function(id){var element=document.getElementById(id);if(element){element.click();}};
+loadSettings();applySettings();
 nativeCall('onUiReady');scheduleViewportSync();
 
 </script>
