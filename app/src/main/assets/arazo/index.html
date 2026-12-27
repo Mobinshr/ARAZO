@@ -452,68 +452,84 @@ svg{width:18px;height:18px;display:block;flex-shrink:0}
 .more-action:active{background:var(--surface-3)}
 .settings-overlay{
   position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;
-  padding:14px;background:rgba(3,5,15,.72);backdrop-filter:blur(8px);
+  padding:12px;background:rgba(0,0,0,.72);backdrop-filter:blur(4px);
 }
 .settings-overlay.open{display:flex}
 .settings-modal{
   width:min(580px,100%);max-height:92vh;max-height:92dvh;overflow:hidden;
-  display:flex;flex-direction:column;background:var(--surface);color:var(--text);
-  border:1px solid var(--border-strong);border-radius:20px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;background:#202124;color:#f1f1f1;
+  border:0;border-radius:16px;box-shadow:none;
 }
-.settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border);flex-shrink:0}
-.settings-head-copy{display:flex;flex-direction:column;gap:3px}
-.settings-head-copy strong{font-size:16px}
-.settings-head-copy span{font-size:11px;color:var(--text-dim)}
-.settings-head .icon-btn{width:42px;height:42px;min-width:42px;background:var(--surface-2)}
-.settings-content{overflow-y:auto;padding:14px 16px 18px;overscroll-behavior:contain}
-.settings-group{padding:14px;margin-bottom:12px;border:1px solid var(--border);border-radius:16px;background:var(--glass)}
-.settings-group-title{font-size:12px;font-weight:700;color:var(--accent-1);margin-bottom:13px}
-.settings-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
-.settings-row:first-of-type{margin-top:0}
-.settings-label{display:flex;flex-direction:column;gap:3px;min-width:0}
-.settings-label strong{font-size:12px;font-weight:600}
-.settings-label small{font-size:10px;line-height:1.6;color:var(--text-dim)}
-.settings-control{width:min(230px,55%);min-width:132px;height:42px;padding:0 11px;border:1px solid var(--border-strong);border-radius:11px;background:var(--surface-2);color:var(--text);font-family:inherit;font-size:12px;outline:none}
-.settings-control:focus{border-color:var(--accent-1)}
+.settings-head{
+  display:flex;align-items:center;justify-content:flex-start;gap:12px;
+  min-height:48px;padding:5px 16px;border-bottom:1px solid rgba(255,255,255,.24);flex-shrink:0;
+}
+.settings-head-copy{display:none}
+.settings-head .icon-btn{
+  width:38px;height:38px;min-width:38px;background:transparent;
+  border:0;border-radius:50%;color:#a6a8ab;
+}
+.settings-content{overflow-y:auto;padding:0 18px 14px;overscroll-behavior:contain}
+.settings-group{
+  padding:0;margin:0;border:0;border-bottom:1px solid rgba(255,255,255,.28);
+  border-radius:0;background:transparent;
+}
+.settings-group-title{
+  font-size:12px;font-weight:600;color:#f1f1f1;margin:13px 0 2px;padding:0 1px;
+}
+.settings-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:47px;margin:0;padding:9px 1px;border-bottom:1px solid rgba(255,255,255,.17);
+}
+.settings-row:last-child{border-bottom:0}
+.settings-group > :last-child{border-bottom:0}
+.settings-label{display:block;min-width:0}
+.settings-label strong{font-size:13px;font-weight:400;color:#ededed}
+.settings-label small,.settings-field small{display:none!important}
+.settings-control{
+  width:min(190px,54%);min-width:118px;height:36px;padding:0 6px;
+  border:0;border-bottom:1px solid #66686c;border-radius:0;
+  background:transparent;color:#eee;font-family:inherit;font-size:12px;outline:none;
+}
+.settings-control:focus{border-bottom-color:#4285f4}
 .settings-control:disabled{opacity:.45}
 .settings-control.full{width:100%;min-width:0}
-.settings-toggle{width:21px;height:21px;min-width:21px;accent-color:var(--accent-1)}
-.settings-field{display:flex;flex-direction:column;gap:7px;margin:12px 0}
-.settings-field label{font-size:12px;font-weight:600}
-.settings-field small{font-size:10px;line-height:1.6;color:var(--text-dim)}
+.settings-toggle{width:20px;height:20px;min-width:20px;accent-color:#4285f4}
+.settings-field{
+  display:flex;flex-direction:column;gap:7px;margin:0;padding:10px 1px;
+  border-bottom:1px solid rgba(255,255,255,.17);
+}
+.settings-field label{font-size:12px;font-weight:400;color:#ededed}
 .accent-swatches{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.accent-swatch{width:35px;height:35px;min-width:35px;border:3px solid transparent;border-radius:50%;cursor:pointer;box-shadow:0 0 0 1px var(--border-strong)}
-.accent-swatch[aria-pressed="true"]{border-color:var(--surface);outline:2px solid var(--accent-1)}
+.accent-swatch{
+  width:30px;height:30px;min-width:30px;border:2px solid transparent;
+  border-radius:50%;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.22);
+}
+.accent-swatch[aria-pressed="true"]{border-color:#202124;outline:2px solid #4285f4}
 .zoom-line{display:flex;align-items:center;gap:12px}
-.zoom-line input{flex:1;accent-color:var(--accent-1);min-width:0}
-.zoom-value{min-width:42px;font-size:12px;font-weight:700;color:var(--accent-1);text-align:left;direction:ltr}
-.settings-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:8px}
-.settings-reset,.settings-done{min-height:42px;padding:0 15px;border-radius:11px;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer}
-.settings-reset{border:1px solid var(--border-strong);background:transparent;color:var(--text-dim)}
-.settings-done{border:1px solid var(--accent-1);background:var(--accent-1);color:white}
+.zoom-line input{flex:1;accent-color:#4285f4;min-width:0}
+.zoom-value{min-width:42px;font-size:12px;font-weight:600;color:#8ab4f8;text-align:left;direction:ltr}
+.settings-footer{
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  padding:12px 0 0;margin-top:8px;border-top:1px solid rgba(255,255,255,.24);
+}
+.settings-reset,.settings-done{
+  min-height:39px;padding:0 14px;border-radius:7px;
+  font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;
+}
+.settings-reset{border:1px solid #66686c;background:transparent;color:#d0d0d0}
+.settings-done{border:1px solid #4285f4;background:#4285f4;color:white}
 @media (max-width:720px){
-  .toolbar{padding:6px 5px;gap:2px;min-height:50px}
-  .icon-btn{width:44px;height:44px;min-width:44px;border-radius:10px}
-  .address-wrap{height:40px;padding:0 8px;gap:6px;border-radius:13px;flex:1}
-  #addressInput{font-size:12px}
-  .address-badge{font-size:8px;padding:2px 5px}
   .settings-overlay{padding:7px}
-  .settings-modal{border-radius:16px;max-height:96vh;max-height:96dvh}
-  .settings-head{padding:12px 14px}
-  .settings-content{padding:9px 11px 15px}
-  .settings-row{gap:10px}
+  .settings-modal{border-radius:15px;max-height:96vh;max-height:96dvh}
+  .settings-content{padding:0 14px 12px}
+  .settings-row{gap:9px}
 }
 @media (max-width:380px){
-  .toolbar{padding-left:3px;padding-right:3px;gap:1px}
-  .icon-btn{width:42px;height:42px;min-width:42px}
-  .address-wrap{padding:0 6px;gap:4px}
-  .address-badge{display:none}
-  .more-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:9px}
-  .more-action{min-height:70px;font-size:10px}
-  .settings-row{align-items:flex-start;flex-direction:column}
-  .settings-control{width:100%;min-width:0}
+  .settings-row{align-items:center;flex-direction:row}
+  .settings-control{width:min(165px,52%);min-width:112px}
 }
-
+ 
 /* Android native WebView is positioned beneath this transparent viewport. */
 html,body{background:transparent;}
 .app{background:transparent!important;}
@@ -583,6 +599,20 @@ html[data-theme="light"] .settings-head{border-color:#c5c7ca}
 html[data-theme="light"] .tab-item,
 html[data-theme="light"] .settings-group{background:#f8f9fa;border-color:#dadce0}
 html[data-theme="light"] .settings-control{background:#fff;color:#202124;border-color:#9aa0a6}
+html[data-theme="light"] .settings-modal{background:#f4f4f4;color:#202124;border:0}
+html[data-theme="light"] .settings-head{border-color:rgba(0,0,0,.2)}
+html[data-theme="light"] .settings-head .icon-btn{color:#5f6368;background:transparent}
+html[data-theme="light"] .settings-group{background:transparent!important;border:0!important;border-bottom:1px solid rgba(0,0,0,.24)!important}
+html[data-theme="light"] .settings-group-title,
+html[data-theme="light"] .settings-label strong,
+html[data-theme="light"] .settings-field label{color:#202124}
+html[data-theme="light"] .settings-row,
+html[data-theme="light"] .settings-field{border-bottom-color:rgba(0,0,0,.18)}
+html[data-theme="light"] .settings-control{background:transparent!important;color:#202124!important;border:0!important;border-bottom:1px solid #8a8a8a!important;border-radius:0}
+html[data-theme="light"] .settings-control:focus{border-bottom-color:#4285f4!important}
+html[data-theme="light"] .settings-footer{border-top-color:rgba(0,0,0,.2)}
+html[data-theme="light"] .settings-reset{color:#333;border-color:#888}
+html[data-theme="light"] .settings-toggle{accent-color:#4285f4}
 html[data-theme="light"] .settings-label small,
 html[data-theme="light"] .settings-head-copy span{color:#5f6368}
 .toolbar{
@@ -698,17 +728,18 @@ html[data-theme="light"] #btnTabCount{border-color:#5f6368;color:#202124}
 
 /* Huawei-style left-side menu. */
 .more-panel{
-  position:absolute;top:8px;bottom:8px;left:20px;right:auto;
-  width:min(65vw,260px);max-height:none;height:auto;
-  display:none;overflow-y:auto;overscroll-behavior:contain;
-  padding:10px 20px 12px;background:#202124;color:#f1f1f1;
+  position:absolute;top:12px;bottom:58px;left:27px;right:auto;
+  width:min(65vw,248px);max-width:248px;max-height:none;height:auto;
+  display:none;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  padding:0 23px 8px 16px;background:#202124;color:#f1f1f1;
   border:0;border-radius:18px;box-shadow:0 8px 26px rgba(0,0,0,.42);
-  z-index:600;backdrop-filter:none;
+  z-index:600;backdrop-filter:none;scrollbar-width:none;
 }
+.more-panel::-webkit-scrollbar{display:none;width:0;height:0}
 .more-panel.open{display:flex;flex-direction:column}
 .menu-top-actions{
   display:flex;align-items:center;justify-content:space-between;
-  flex-shrink:0;height:45px;padding:0 3px;margin:0 0 9px;
+  flex-shrink:0;height:45px;padding:0 3px;margin:0 0 5px;
 }
 .menu-top-button{
   width:38px;height:40px;border:0;border-radius:50%;
@@ -720,21 +751,21 @@ html[data-theme="light"] #btnTabCount{border-color:#5f6368;color:#202124}
 .menu-section{display:flex;flex-direction:column;gap:0}
 .menu-page-actions{margin-top:0}
 .menu-row{
-  width:100%;min-height:44px;height:44px;padding:0 2px;
+  width:100%;min-height:43px;height:43px;padding:0 2px;
   display:flex;align-items:center;gap:12px;direction:rtl;
   background:transparent;border:0;border-radius:0;color:#ededed;
-  font-family:inherit;font-size:14px;font-weight:400;text-align:right;
+  font-family:inherit;font-size:15px;font-weight:400;text-align:right;
   cursor:pointer;flex-shrink:0;
 }
-.menu-row svg{width:22px;height:22px;min-width:22px;color:#a6a8ab}
+.menu-row svg{width:24px;height:24px;min-width:24px;color:#a6a8ab}
 .menu-row .menu-label{flex:1;min-width:0;text-align:right;white-space:nowrap}
 .menu-row:active:not(:disabled){background:rgba(255,255,255,.055)}
 .menu-row:disabled{color:#77797c;cursor:default;opacity:.62}
 .menu-row:disabled svg{color:#77797c}
-.menu-divider{height:1px;min-height:1px;background:#4a4b4d;margin:9px 0 10px}
-.menu-toggle{direction:ltr;gap:12px;min-height:46px;height:46px}
+.menu-divider{height:1px;min-height:1px;background:#4a4b4d;margin:6px 0 5px}
+.menu-toggle{direction:ltr;gap:12px;min-height:43px;height:43px}
 .menu-toggle .menu-label{direction:rtl;text-align:right}
-#btnDesktop{min-height:58px;height:58px}
+#btnDesktop{min-height:56px;height:56px}
 #btnDesktop .menu-label{white-space:normal;line-height:1.45;max-width:92px}
 .menu-toggle>svg{margin-left:0}
 .menu-switch{
@@ -749,6 +780,8 @@ html[data-theme="light"] #btnTabCount{border-color:#5f6368;color:#202124}
 .menu-toggle[aria-pressed="true"] .menu-switch:after{
   transform:translateX(16px);background:#f4f4f4;
 }
+#btnTheme[aria-pressed="true"] .menu-switch:after,
+#btnDesktop[aria-pressed="true"] .menu-switch:after{background:#4285f4}
 .menu-chevron{width:17px!important;height:17px!important;min-width:17px!important;transform:rotate(180deg)}
 .toolbox-submenu{
   display:flex;flex-direction:column;gap:3px;padding:3px 4px 8px 32px;
@@ -798,21 +831,25 @@ html[data-theme="light"] #btnTabCount{border-color:#5f6368;color:#202124}
 .statusbar{display:none!important}
 body.show-statusbar .statusbar{display:flex!important}
 
-/* Keep retained dialogs and tab controls within the same monochrome palette. */
-.tab-panel,.settings-modal{background:#202124;color:#eee;border-color:#45464a}
-.tab-panel-head,.settings-head{border-color:#45464a}
-.tab-item,.settings-group{background:#292a2d;border-color:#414246}
+/* Keep retained browser panels monochrome while settings stay flat. */
+.tab-panel{background:#202124;color:#eee;border-color:#45464a}
+.settings-modal{background:#202124;color:#eee;border:0;box-shadow:none}
+.tab-panel-head{border-color:#45464a}
+.settings-head{border-color:rgba(255,255,255,.24)}
+.tab-item{background:#292a2d;border-color:#414246}
+.settings-group{background:transparent!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.28)!important}
 .tab-item.active{border-color:#4285f4;box-shadow:none}
-.settings-control{background:#292a2d;color:#eee;border-color:#555}
-.settings-group-title,.settings-control:focus,.zoom-value{color:#8ab4f8}
+.settings-control{background:transparent;color:#eee;border:0;border-bottom:1px solid #66686c;border-radius:0}
+.settings-group-title{color:#f1f1f1}
+.settings-control:focus,.zoom-value{color:#8ab4f8}
 .settings-done{background:#4285f4;border-color:#4285f4}
 #btnStar.bookmarked{color:#8ab4f8;background:transparent}
 @media(max-width:380px){
   .toolbar{padding-left:9px;padding-right:9px;gap:7px}
   .home{padding-top:100px}
   .google-wordmark{font-size:44px}
-  .more-panel{left:15px;width:68vw;padding-left:17px;padding-right:17px}
-  .menu-row{font-size:13px}
+  .more-panel{left:22px;width:65vw;max-width:248px;padding-left:14px;padding-right:20px}
+  .menu-row{font-size:14px}
 }
 
 </style>
@@ -891,7 +928,7 @@ body.show-statusbar .statusbar{display:flex!important}
 
     <div class="menu-section">
       <button class="menu-row" id="btnQuickBookmarks" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v17l-6-4-6 4z"/><circle cx="18" cy="18" r="4"/><path d="M18 16v2l1.2.8"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/><circle cx="18" cy="18" r="4"/><path d="M18 16v2l1.2.8"/></svg>
         <span class="menu-label">نشانک‌ها و تاریخچه</span>
       </button>
       <button class="menu-row" id="btnDownloads" type="button">
@@ -910,13 +947,11 @@ body.show-statusbar .statusbar{display:flex!important}
       </div>
     </div>
 
-    <div class="menu-divider"></div>
-
     <div class="menu-section menu-toggles">
       <button class="menu-row menu-toggle" id="btnPrivate" type="button" aria-pressed="false">
         <span class="menu-switch" aria-hidden="true"></span>
         <span class="menu-label">حالت خصوصی</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18l-2-4H5zM4 10l-1 9h18l-1-9M8 10l1-4m6 4-1-4"/><circle cx="8" cy="15" r="2"/><circle cx="16" cy="15" r="2"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5c2.4-2 5.4-3 9-3s6.6 1 9 3"/><path d="M3.5 11h5a3 3 0 0 1 0 6H7a3 3 0 0 1-3.5-3v-3Zm17 0h-5a3 3 0 0 0 0 6H17a3 3 0 0 0 3.5-3v-3Zm-12 0h7"/></svg>
       </button>
       <button class="menu-row menu-toggle" id="btnTheme" type="button" aria-pressed="true">
         <span class="menu-switch" aria-hidden="true"></span>
@@ -963,21 +998,17 @@ body.show-statusbar .statusbar{display:flex!important}
 
   <!-- ================= SETTINGS PANEL ================= -->
   <div class="settings-overlay" id="settingsOverlay" aria-hidden="true">
-    <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <section class="settings-modal" role="dialog" aria-modal="true" aria-label="تنظیمات">
       <header class="settings-head">
-        <div class="settings-head-copy">
-          <strong id="settingsTitle">تنظیمات ARAZO</strong>
-          <span>ظاهر و رفتار مرورگر را مطابق سلیقه‌ات تنظیم کن</span>
-        </div>
         <button class="icon-btn" id="settingsClose" type="button" aria-label="بستن تنظیمات" title="بستن تنظیمات">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </header>
       <div class="settings-content" id="settingsContent">
         <section class="settings-group">
-          <div class="settings-group-title">ظاهر مرورگر</div>
+          <div class="settings-group-title">ظاهر</div>
           <div class="settings-row">
-            <div class="settings-label"><strong>پوسته</strong><small>حالت روشن یا تاریک رابط</small></div>
+            <div class="settings-label"><strong>پوسته</strong></div>
             <select class="settings-control" id="settingTheme">
               <option value="dark">تاریک</option><option value="light">روشن</option>
             </select>
@@ -994,25 +1025,25 @@ body.show-statusbar .statusbar{display:flex!important}
             </div>
           </div>
           <div class="settings-row">
-            <div class="settings-label"><strong>تراکم رابط</strong><small>فشرده، استاندارد یا راحت</small></div>
+            <div class="settings-label"><strong>تراکم رابط</strong></div>
             <select class="settings-control" id="settingDensity">
               <option value="compact">فشرده</option><option value="normal">استاندارد</option><option value="comfortable">راحت</option>
             </select>
           </div>
           <div class="settings-row">
-            <div class="settings-label"><strong>نمایش نوار وضعیت مرورگر</strong><small>نوار وضعیت پایین صفحه را نشان بده</small></div>
+            <div class="settings-label"><strong>نمایش نوار وضعیت مرورگر</strong></div>
             <input class="settings-toggle" id="settingShowStatusBar" type="checkbox">
           </div>
           <div class="settings-row">
-            <div class="settings-label"><strong>نمایش شمارندهٔ تب‌ها</strong><small>تعداد تب‌های باز روی دکمهٔ تب‌ها</small></div>
+            <div class="settings-label"><strong>نمایش شمارندهٔ تب‌ها</strong></div>
             <input class="settings-toggle" id="settingShowTabCounter" type="checkbox">
           </div>
         </section>
 
         <section class="settings-group">
-          <div class="settings-group-title">مرور و جست‌وجو</div>
+          <div class="settings-group-title">مرور</div>
           <div class="settings-row">
-            <div class="settings-label"><strong>موتور جست‌وجو</strong><small>برای عبارت‌هایی که آدرس وب نیستند</small></div>
+            <div class="settings-label"><strong>موتور جست‌وجو</strong></div>
             <select class="settings-control" id="settingSearchEngine">
               <option value="google">Google</option><option value="bing">Bing</option>
               <option value="duckduckgo">DuckDuckGo</option><option value="wikipedia">ویکی‌پدیا</option>
@@ -1024,16 +1055,16 @@ body.show-statusbar .statusbar{display:flex!important}
               <input id="settingPageZoom" type="range" min="80" max="150" step="5">
               <span class="zoom-value" id="settingPageZoomValue">100%</span>
             </div>
-            <small>این گزینه اندازهٔ متن را تغییر می‌دهد؛ بزرگ‌نمایی کامل صفحه همچنان با ژست دو انگشتی انجام می‌شود.</small>
+            
           </div>
           <div class="settings-row">
-            <div class="settings-label"><strong>صفحه هنگام شروع</strong><small>رفتار مرورگر بعد از بازشدن</small></div>
+            <div class="settings-label"><strong>صفحه هنگام شروع</strong></div>
             <select class="settings-control" id="settingStartupBehavior">
               <option value="home">صفحهٔ اصلی</option><option value="restore">بازیابی تب‌های قبلی</option><option value="blank">صفحهٔ خالی</option>
             </select>
           </div>
           <div class="settings-row">
-            <div class="settings-label"><strong>رفتار تب جدید</strong><small>محتوای اولیهٔ تب تازه</small></div>
+            <div class="settings-label"><strong>رفتار تب جدید</strong></div>
             <select class="settings-control" id="settingNewTabBehavior">
               <option value="home">صفحهٔ اصلی</option><option value="blank">صفحهٔ خالی</option><option value="custom">نشانی دلخواه</option>
             </select>
@@ -1044,22 +1075,22 @@ body.show-statusbar .statusbar{display:flex!important}
           </div>
           <div class="settings-field">
             <label for="settingHomePage">صفحهٔ خانهٔ دلخواه</label>
-            <input class="settings-control full" id="settingHomePage" type="url" inputmode="url" placeholder="خالی = صفحهٔ اصلی ARAZO">
+            <input class="settings-control full" id="settingHomePage" type="url" inputmode="url" placeholder="https://example.com">
           </div>
         </section>
 
         <section class="settings-group">
-          <div class="settings-group-title">رفتار و کنترل‌ها</div>
+          <div class="settings-group-title">کنترل‌ها</div>
           <div class="settings-row">
-            <div class="settings-label"><strong>هشدار هنگام بستن تب</strong><small>پیش از بستن هر تب تأیید بگیر</small></div>
+            <div class="settings-label"><strong>هشدار هنگام بستن تب</strong></div>
             <input class="settings-toggle" id="settingTabCloseWarning" type="checkbox">
           </div>
           <div class="settings-row">
-            <div class="settings-label"><strong>میانبرهای صفحه‌کلید</strong><small>مانند Ctrl+T و Ctrl+L</small></div>
+            <div class="settings-label"><strong>میانبرهای صفحه‌کلید</strong></div>
             <input class="settings-toggle" id="settingKeyboardShortcuts" type="checkbox">
           </div>
           <div class="settings-row">
-            <div class="settings-label"><strong>نشانگر توسعه‌دهنده</strong><small>نمایش برچسب DEV کنار نشانی</small></div>
+            <div class="settings-label"><strong>نشانگر توسعه‌دهنده</strong></div>
             <input class="settings-toggle" id="settingDeveloperMode" type="checkbox">
           </div>
           <div class="settings-field">
