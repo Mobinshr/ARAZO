@@ -267,6 +267,68 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
     }
 
     @Test
+    fun settingsUseFlatRowsAndRemoveBrandAndHelperCopy() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.awaitChromeSnapshot()
+            scenario.clickChrome("btnMore")
+            scenario.clickChrome("btnSettings")
+            scenario.awaitChromeSnapshot { it.optBoolean("settingsOpen") }
+            val flatSettings = scenario.evaluateChrome(
+                "(()=>{const modal=document.querySelector('.settings-modal');" +
+                    "const groups=[...document.querySelectorAll('.settings-group')];" +
+                    "const rows=[...document.querySelectorAll('.settings-row')];" +
+                    "return !!modal&&!document.querySelector('.settings-head-copy')&&" +
+                    "document.querySelectorAll('.settings-label small,.settings-field small').length===0&&" +
+                    "groups.length===3&&groups.every(g=>getComputedStyle(g).borderTopWidth==='0px'&&getComputedStyle(g).backgroundColor==='rgba(0, 0, 0, 0)')&&" +
+                    "rows.length>0&&getComputedStyle(rows[0]).borderBottomWidth==='1px';})()"
+            )
+            assertEquals(true, flatSettings)
+        }
+    }
+
+    @Test
+    fun activeNightAndDesktopSwitchThumbsAreBlue() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.awaitChromeSnapshot()
+            val blueThumbs = scenario.evaluateChrome(
+                "(()=>{['btnTheme','btnDesktop'].forEach(id=>document.getElementById(id).setAttribute('aria-pressed','true'));" +
+                    "const color=id=>getComputedStyle(document.querySelector('#'+id+' .menu-switch'),'::after').backgroundColor;" +
+                    "return color('btnTheme')==='rgb(66, 133, 244)'&&color('btnDesktop')==='rgb(66, 133, 244)';})()"
+            )
+            assertEquals(true, blueThumbs)
+        }
+    }
+
+    @Test
+    fun updateDialogContentHasNoNestedCards() {
+        val update = AppUpdate(
+            version = "3.0.5",
+            versionCode = 3000005L,
+            notes = "- بهبود رابط\n- اصلاحات پایداری",
+            assetName = "ARAZO-3.0.5.apk",
+            assetUrl = "https://github.com/Mobinshr/ARAZO/releases/download/v3.0.5/ARAZO-3.0.5.apk",
+            sha256 = "0".repeat(64)
+        )
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.runOnMainActivity { activity ->
+                val content = activity.buildUpdateDialogContent(update)
+                assertEquals("arazo-flat-update-content", content.tag)
+                fun assertNoNestedCardBackground(view: View) {
+                    if (view.tag != "arazo-update-divider") {
+                        assertEquals("Nested update cards must not have their own backgrounds", null, view.background)
+                    }
+                    if (view is ViewGroup) {
+                        for (index in 0 until view.childCount) {
+                            assertNoNestedCardBackground(view.getChildAt(index))
+                        }
+                    }
+                }
+                assertNoNestedCardBackground(content)
+            }
+        }
+    }
+
+    @Test
     fun disabledTabCounterRemainsHiddenAfterAllHuaweiChromeStylesApply() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitChromeSnapshot()
