@@ -234,7 +234,7 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.awaitChromeSnapshot()
             val rendered = scenario.evaluateChrome(
-                "(()=>{const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0c8AAAAASUVORK5CYII=';" +
+                "(()=>{const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==';" +
                     "window.arazoNativeState({tabs:[{id:1,title:'GitHub',url:'https://github.com',isHome:false,favicon:'G',faviconDataUrl:image}]," +
                     "activeId:1,canGoBack:false,canGoForward:false,isBookmarked:false," +
                     "homeShortcuts:[{title:'GitHub',url:'https://github.com',faviconDataUrl:image}]});" +
