@@ -107,6 +107,7 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
             val initial = scenario.awaitChromeSnapshot()
             val originalId = initial.getLong("activeId")
 
+            scenario.clickChrome("btnMore")
             scenario.clickChrome("btnNewTab")
             val second = scenario.awaitTabCount(2)
             val secondId = second.getLong("activeId")
@@ -134,6 +135,7 @@ class MainActivityInstrumentedTest : BrowserInstrumentedTestBase() {
             assertTrue(initial.optBoolean("hasTabControls"))
             assertEquals("google", initial.getJSONObject("settings").getString("searchEngine"))
 
+            scenario.clickChrome("btnMore")
             scenario.clickChrome("btnHome")
             val home = scenario.awaitChromeSnapshot { it.optBoolean("homeVisible") }
             assertTrue(home.optBoolean("homeVisible"))
