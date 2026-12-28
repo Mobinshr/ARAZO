@@ -1,7 +1,0 @@
-name = "arazo-ai-gateway"
-main = "src/index.js"
-compatibility_date = "2026-12-25"
-
-[vars]
-CLOUDFLARE_ACCOUNT_ID = "YOUR_CLOUDFLARE_ACCOUNT_ID"
-CLOUDFLARE_MODEL = "@cf/meta/llama-3.1-8b-instruct"
