@@ -1,0 +1,375 @@
+name: Android Release
+
+on:
+  workflow_run:
+    workflows:
+      - Android CI
+    types:
+      - completed
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: arazo-public-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push'
+    name: Sign and publish the tested browser APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout the exact CI-tested commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid VERSION file: $VERSION"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether this version is already released
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release ${{ steps.version.outputs.tag }} already exists; skipping."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download the exact unsigned APK from successful Android CI
+        if: steps.existing.outputs.exists != 'true'
+        uses: actions/download-artifact@v6
+        with:
+          name: ARAZO-${{ steps.version.outputs.version }}-unsigned-release
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+          path: dist/unsigned
+
+      - name: Verify the CI artifact and record tested commit
+        if: steps.existing.outputs.exists != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s dist/unsigned/app-release-unsigned.apk
+          echo "CI run: ${{ github.event.workflow_run.id }}"
+          echo "CI tested commit: ${{ github.event.workflow_run.head_sha }}"
+          CHECKED_OUT_SHA="$(git rev-parse HEAD)"
+          echo "Release commit: $CHECKED_OUT_SHA"
+          test "$CHECKED_OUT_SHA" = "${{ github.event.workflow_run.head_sha }}"
+          cp dist/unsigned/app-release-unsigned.apk "$RUNNER_TEMP/ARAZO-unsigned.apk"
+
+      - name: Set up JDK 17 for signing verification
+        if: steps.existing.outputs.exists != 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Verify preinstalled Android 35 build tools
+        if: steps.existing.outputs.exists != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
+          echo "Android build-tools 35.0.0 are available on the GitHub-hosted runner."
+
+      - name: Restore permanent Mobin Apps signing bundle
+        if: steps.existing.outputs.exists != 'true'
+        env:
+          MOBIN_APPS_SIGNING_BUNDLE: ${{ secrets.MOBIN_APPS_SIGNING_BUNDLE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64
+          import binascii
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          bundle = os.environ.get("MOBIN_APPS_SIGNING_BUNDLE", "")
+          if not bundle.strip():
+              raise SystemExit("Missing MOBIN_APPS_SIGNING_BUNDLE repository secret.")
+
+          headers = re.compile(
+              r"(?m)^[ \t]*(ANDROID_KEYSTORE_BASE64|ANDROID_KEYSTORE_PASSWORD|ANDROID_KEY_ALIAS|ANDROID_KEY_PASSWORD)[ \t]*$"
+          )
+
+          def read_value(name):
+              current = re.search(rf"(?m)^[ \t]*{re.escape(name)}[ \t]*$", bundle)
+              if not current:
+                  raise SystemExit(f"Signing bundle is missing {name}.")
+              start = current.end()
+              if bundle[start:start + 2] == "\r\n":
+                  start += 2
+              elif bundle[start:start + 1] == "\n":
+                  start += 1
+              following = headers.search(bundle, start)
+              end = following.start() if following else len(bundle)
+              value = bundle[start:end].strip()
+              if not value:
+                  raise SystemExit(f"Signing bundle has an empty {name}.")
+              return value
+
+          encoded = re.sub(r"\s+", "", read_value("ANDROID_KEYSTORE_BASE64"))
+          try:
+              keystore = base64.b64decode(encoded, validate=True)
+          except (binascii.Error, ValueError):
+              raise SystemExit("ANDROID_KEYSTORE_BASE64 is not valid Base64.") from None
+          if not keystore:
+              raise SystemExit("Decoded Android keystore is empty.")
+
+          path = Path(os.environ["RUNNER_TEMP"]) / "mobin-apps-release.jks"
+          path.write_bytes(keystore)
+          path.chmod(0o600)
+
+          values = {
+              "ANDROID_KEYSTORE_PATH": str(path),
+              "ANDROID_KEYSTORE_PASSWORD": read_value("ANDROID_KEYSTORE_PASSWORD"),
+              "ANDROID_KEY_ALIAS": read_value("ANDROID_KEY_ALIAS"),
+              "ANDROID_KEY_PASSWORD": read_value("ANDROID_KEY_PASSWORD"),
+          }
+          if any("\n" in value or "\r" in value for value in values.values()):
+              raise SystemExit("Signing bundle values must be single-line values.")
+
+          validation = subprocess.run(
+              [
+                  "keytool", "-list", "-keystore", str(path),
+                  "-storepass", values["ANDROID_KEYSTORE_PASSWORD"],
+                  "-alias", values["ANDROID_KEY_ALIAS"],
+              ],
+              stdout=subprocess.DEVNULL,
+              stderr=subprocess.DEVNULL,
+              check=False,
+          )
+          if validation.returncode != 0:
+              raise SystemExit("Keystore validation failed. Check the bundle's store password and key alias.")
+
+          for name in ("ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_PASSWORD"):
+              print(f"::add-mask::{values[name]}")
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              for key, value in values.items():
+                  env_file.write(f"{key}={value}\n")
+
+          print("Mobin Apps signing bundle parsed and keystore validated.")
+          PY
+
+      - name: Sign the CI-tested APK with the permanent certificate
+        if: steps.existing.outputs.exists != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$APKSIGNER"
+          mkdir -p dist
+          "$APKSIGNER" sign \
+            --ks "$ANDROID_KEYSTORE_PATH" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD \
+            --min-sdk-version 29 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "dist/ARAZO-${{ steps.version.outputs.version }}.apk" \
+            "$RUNNER_TEMP/ARAZO-unsigned.apk"
+          echo "APK_PATH=dist/ARAZO-${{ steps.version.outputs.version }}.apk" >> "$GITHUB_ENV"
+
+      - name: Verify Mobin Apps certificate and Android 10 V3 signature
+        if: steps.existing.outputs.exists != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$APK_PATH"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+
+          if ! VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"; then
+            printf '%s\n' "$VERIFY_OUTPUT"
+            echo "::error::apksigner rejected the APK for its supported Android API range."
+            exit 1
+          fi
+          printf '%s\n' "$VERIFY_OUTPUT"
+          if ! grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"; then
+            echo "::error::V3 signature verification failed for Android 10+."
+            exit 1
+          fi
+
+          EXPECTED_SHA1="4194F368BD9C3DBE2FBB649C45206841CEA45539"
+          EXPECTED_SHA256="1F3C571E35FE043338FAADA10ABBB9DC30844A9652F51744931D24F90BA2D42D"
+          KEY_FINGERPRINTS="$(keytool -list -v \
+            -keystore "$ANDROID_KEYSTORE_PATH" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" 2>/dev/null)"
+          KEY_SHA1="$(printf '%s\n' "$KEY_FINGERPRINTS" | awk '/SHA1: / { print $2; exit }' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          KEY_SHA256="$(printf '%s\n' "$KEY_FINGERPRINTS" | awk '/SHA256: / { print $2; exit }' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          APK_SHA1="$(printf '%s\n' "$VERIFY_OUTPUT" | awk '/Signer #1 certificate SHA-1 digest:/ { print $NF; exit }' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+          APK_SHA256="$(printf '%s\n' "$VERIFY_OUTPUT" | awk '/Signer #1 certificate SHA-256 digest:/ { print $NF; exit }' | tr -d ':' | tr '[:lower:]' '[:upper:]')"
+
+          check_fingerprint() {
+            local label="$1"
+            local actual="$2"
+            local expected="$3"
+            if [[ -z "$actual" || "$actual" != "$expected" ]]; then
+              echo "::error::$label mismatch (expected $expected; received ${actual:-missing})."
+              exit 1
+            fi
+            echo "$label verified."
+          }
+
+          check_fingerprint "Keystore SHA-1" "$KEY_SHA1" "$EXPECTED_SHA1"
+          check_fingerprint "APK certificate SHA-1" "$APK_SHA1" "$EXPECTED_SHA1"
+          check_fingerprint "Keystore SHA-256" "$KEY_SHA256" "$EXPECTED_SHA256"
+          check_fingerprint "APK certificate SHA-256" "$APK_SHA256" "$EXPECTED_SHA256"
+
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          VERSION_CODE="$(python3 - "$VERSION" <<'PY'
+          import sys
+          major, minor, patch = (int(value) for value in sys.argv[1].split("."))
+          print(major * 1_000_000 + minor * 1_000 + patch)
+          PY
+          )"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          PACKAGE_LINE="$(grep -m1 '^package: ' <<< "$BADGING" || true)"
+          SDK_LINE="$(grep -m1 '^sdkVersion:' <<< "$BADGING" || true)"
+          TARGET_SDK_LINE="$(grep -m1 '^targetSdkVersion:' <<< "$BADGING" || true)"
+
+          require_metadata() {
+            local expected="$1"
+            local actual="$2"
+            local label="$3"
+            if [[ "$actual" != *"$expected"* ]]; then
+              echo "::error::APK $label mismatch (expected substring: $expected)."
+              exit 1
+            fi
+            echo "APK $label verified."
+          }
+
+          require_metadata "name='com.mobinsharifi.arazo'" "$PACKAGE_LINE" "application ID"
+          require_metadata "versionCode='$VERSION_CODE' versionName='$VERSION'" "$PACKAGE_LINE" "version"
+          require_metadata "sdkVersion:'29'" "$SDK_LINE" "minimum Android version"
+          require_metadata "targetSdkVersion:'35'" "$TARGET_SDK_LINE" "target Android version"
+
+      - name: Prepare release notes and updater metadata
+        if: steps.existing.outputs.exists != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+          CI_COMMIT: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_CODE="$(python3 - "$VERSION" <<'PY'
+          import sys
+          major, minor, patch = (int(value) for value in sys.argv[1].split("."))
+          print(major * 1_000_000 + minor * 1_000 + patch)
+          PY
+          )"
+          PACKAGE_NAME="com.mobinsharifi.arazo"
+          APK_NAME="$(basename "$APK_PATH")"
+          SHA256="$(sha256sum "$APK_PATH" | cut -d ' ' -f 1)"
+
+          python3 - "$VERSION" > dist/changes.md <<'PY'
+          import sys
+          from pathlib import Path
+
+          version = sys.argv[1]
+          lines = Path("CHANGELOG.md").read_text(encoding="utf-8").splitlines()
+          heading = f"## {version}"
+          try:
+              start = lines.index(heading) + 1
+          except ValueError:
+              raise SystemExit(f"CHANGELOG.md must contain an exact {heading} section.")
+          end = next((index for index in range(start, len(lines)) if lines[index].startswith("## ")), len(lines))
+          section = [line for line in lines[start:end] if line.strip()]
+          if not any(line.lstrip().startswith(("-", "*")) for line in section):
+              raise SystemExit(f"The {heading} section must contain at least one change.")
+          print("\n".join(section))
+          PY
+
+          {
+            echo "## Changes"
+            cat dist/changes.md
+            echo
+            echo "## Release metadata"
+            echo "App version: $VERSION"
+            echo "Version code: $VERSION_CODE"
+            echo "Package: $PACKAGE_NAME"
+            echo "APK file: $APK_NAME"
+            echo "Minimum Android: 10 (API 29)"
+            echo "SHA-256: $SHA256"
+            echo "Signature: Mobin Apps certificate; V3 verified for Android API 29+"
+            echo "CI run: $CI_RUN_ID"
+            echo "CI commit: $CI_COMMIT"
+          } > dist/release-notes.md
+
+      - name: Create public GitHub Release
+        if: steps.existing.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          APK_NAME="$(basename "$APK_PATH")"
+          gh release create "v$VERSION" \
+            "$APK_PATH#$APK_NAME" \
+            --target "${{ github.event.workflow_run.head_sha }}" \
+            --title "ARAZO $VERSION" \
+            --notes-file dist/release-notes.md \
+            --latest
+
+      - name: Keep only the latest four published releases
+        if: steps.existing.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          OLD_TAGS="$(gh release list \
+            --limit 100 \
+            --exclude-drafts \
+            --exclude-pre-releases \
+            --order asc \
+            --json tagName \
+            --jq '.[0:-4][].tagName')"
+
+          if [[ -z "$OLD_TAGS" ]]; then
+            echo "Four or fewer published releases; nothing to delete."
+            exit 0
+          fi
+
+          while IFS= read -r tag; do
+            [[ -n "$tag" ]] || continue
+            echo "Deleting old release and tag: $tag"
+            gh release delete "$tag" --yes --cleanup-tag
+          done <<< "$OLD_TAGS"
+
+          REMAINING_COUNT="$(gh release list \
+            --limit 100 \
+            --exclude-drafts \
+            --exclude-pre-releases \
+            --json tagName \
+            --jq 'length')"
+
+          if (( REMAINING_COUNT > 4 )); then
+            echo "::error::Release retention check failed: $REMAINING_COUNT stable releases remain (maximum is 4)."
+            exit 1
+          fi
+          echo "Release retention verified: $REMAINING_COUNT stable releases remain."

@@ -14,18 +14,11 @@ val appVersionCode = versionParts[0].toLong() * 1_000_000L +
     versionParts[2].toLong()
 require(appVersionCode <= Int.MAX_VALUE) { "VERSION is too large for Android versionCode." }
 
-val releaseKeystorePath = providers.environmentVariable("ARAZO_KEYSTORE_PATH").orNull
-val releaseStorePassword = providers.environmentVariable("ARAZO_STORE_PASSWORD").orNull
-val releaseKeyAlias = providers.environmentVariable("ARAZO_KEY_ALIAS").orNull
-val releaseKeyPassword = providers.environmentVariable("ARAZO_KEY_PASSWORD").orNull
-val releaseSigningReady = listOf(
-    releaseKeystorePath,
-    releaseStorePassword,
-    releaseKeyAlias,
-    releaseKeyPassword
-).all { !it.isNullOrBlank() }
-
 android {
+    buildFeatures {
+        buildConfig = true
+    }
+
     namespace = "com.mobinsharifi.arazo"
     compileSdk = 35
 
@@ -35,18 +28,8 @@ android {
         targetSdk = 35
         versionCode = appVersionCode.toInt()
         versionName = appVersion
-        testInstrumentationRunner = "android.test.InstrumentationTestRunner"
-    }
-
-    signingConfigs {
-        if (releaseSigningReady) {
-            create("privateRelease") {
-                storeFile = file(requireNotNull(releaseKeystorePath))
-                storePassword = releaseStorePassword
-                keyAlias = releaseKeyAlias
-                keyPassword = releaseKeyPassword
-            }
-        }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
     }
 
     buildTypes {
@@ -56,9 +39,6 @@ android {
         }
         release {
             isMinifyEnabled = false
-            if (releaseSigningReady) {
-                signingConfig = signingConfigs.getByName("privateRelease")
-            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -71,16 +51,25 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     testOptions {
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget("17")
     }
 }
 
 dependencies {
+    implementation("androidx.core:core:1.15.0")
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20240303")
+    testImplementation("org.json:json:20261213")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestUtil("androidx.test:orchestrator:1.6.1")
 }

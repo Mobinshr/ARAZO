@@ -1,18 +1,23 @@
-name: گزارش خطا
-description: ثبت مشکل در ARAZO
+name: گزارش خطای ARAZO
+description: ثبت مشکل در مرورگر ARAZO
 title: "[BUG] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: "لطفاً هیچ API Key، رمز عبور، توکن یا اطلاعات خصوصی را در گزارش وارد نکن."
+      value: "لطفاً هیچ API Key، رمز عبور، توکن، اطلاعات شخصی یا URL دارای شناسه/پارامتر خصوصی را وارد نکن. فقط در صورت عمومی‌بودن صفحه، URL پاک‌سازی‌شده را بنویس."
   - type: textarea
     id: summary
     attributes:
       label: شرح مشکل
-      description: چه اتفاقی افتاده است؟
+      description: در کدام صفحه یا بخش مرورگر مشکل رخ می‌دهد؟
     validations:
       required: true
+  - type: input
+    id: url
+    attributes:
+      label: آدرس عمومی صفحه (اختیاری)
+      description: قبل از ارسال، query string و بخش‌های دارای اطلاعات شخصی را حذف کن.
   - type: textarea
     id: reproduce
     attributes:
@@ -27,6 +32,10 @@ body:
       placeholder: "مثلاً Android 10"
     validations:
       required: true
+  - type: input
+    id: webview
+    attributes:
+      label: نسخهٔ Android System WebView (در صورت اطلاع)
   - type: textarea
     id: expected
     attributes:

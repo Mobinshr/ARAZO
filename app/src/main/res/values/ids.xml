@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="browser_address" type="id" />
+    <item name="browser_content" type="id" />
+    <item name="browser_tabs" type="id" />
+    <item name="browser_bottom_bar" type="id" />
+    <item name="browser_chrome" type="id" />
+    <item name="browser_security_status" type="id" />
+</resources>
