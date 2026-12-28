@@ -5,7 +5,6 @@ import androidx.test.core.app.ApplicationProvider
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 
@@ -36,21 +35,39 @@ class BrowserUiSettingsStoreInstrumentedTest : BrowserInstrumentedTestBase() {
     }
 
     @Test
-    fun migratesLegacyBottomBarAndSearchEngineSettingsOnce() {
+    fun legacyBottomBarPreferenceDoesNotControlHtmlFooterVisibility() {
         legacyUiPrefs.edit().putBoolean("hide_bottom_bar", true).commit()
         browserDataPrefs.edit().putString("search_engine", BrowserSearchEngine.BING.name).commit()
 
         val store = BrowserUiSettingsStore(context)
         val migrated = JSONObject(store.loadJson())
 
-        assertFalse(migrated.getBoolean("showStatusBar"))
+        assertEquals(false, migrated.getBoolean("showStatusBar"))
         assertEquals("bing", migrated.getString("searchEngine"))
 
         legacyUiPrefs.edit().putBoolean("hide_bottom_bar", false).commit()
         browserDataPrefs.edit().putString("search_engine", BrowserSearchEngine.GOOGLE.name).commit()
 
         val loadedAgain = JSONObject(store.loadJson())
-        assertFalse(loadedAgain.getBoolean("showStatusBar"))
+        assertEquals(false, loadedAgain.getBoolean("showStatusBar"))
         assertEquals("bing", loadedAgain.getString("searchEngine"))
+    }
+
+    @Test
+    fun migratesHuaweiChromeFooterDefaultOnlyOnce() {
+        settingsPrefs.edit()
+            .putString("settings_json", """{"showStatusBar":true,"searchEngine":"bing"}""")
+            .commit()
+        val store = BrowserUiSettingsStore(context)
+
+        val repaired = JSONObject(store.loadJson())
+        assertEquals(false, repaired.getBoolean("showStatusBar"))
+        assertEquals("bing", repaired.getString("searchEngine"))
+
+        val intentionallyShown = JSONObject(store.saveJson("""{"showStatusBar":true}"""))
+        assertEquals(true, intentionallyShown.getBoolean("showStatusBar"))
+
+        val loadedAgain = JSONObject(store.loadJson())
+        assertEquals(true, loadedAgain.getBoolean("showStatusBar"))
     }
 }

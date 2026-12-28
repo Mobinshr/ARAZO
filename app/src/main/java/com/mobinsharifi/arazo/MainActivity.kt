@@ -6,6 +6,7 @@ import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -23,6 +24,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
+import android.util.Base64
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -55,6 +57,7 @@ import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.KeyStore
 import java.util.concurrent.Executors
@@ -69,7 +72,9 @@ class MainActivity : Activity() {
         var title: String = "برگهٔ جدید",
         var url: String = "",
         var isHome: Boolean = true,
-        var isLoaded: Boolean = false
+        var isLoaded: Boolean = false,
+        var isPrivate: Boolean = false,
+        var faviconDataUrl: String? = null
     )
 
     private lateinit var storage: BrowserStorage
@@ -81,6 +86,9 @@ class MainActivity : Activity() {
     private var chromePageReady = false
     private var settingsOverlayOpen = false
     private var tabsOverlayOpen = false
+    private var searchOverlayOpen = false
+    private var loadingOverlayOpen = false
+    private var privateBrowsingMode = false
     private var contentViewport = RectF()
     private lateinit var brandRow: LinearLayout
     private lateinit var addressRow: LinearLayout
@@ -96,6 +104,7 @@ class MainActivity : Activity() {
     private lateinit var homeNavIcon: BrowserIconView
 
     private val tabs = mutableListOf<BrowserTab>()
+    private val faviconCache = LinkedHashMap<String, String>()
     private var currentTabId = -1L
     private var nextTabId = 1L
     private var isMorePageVisible = false
@@ -129,6 +138,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         storage = BrowserStorage(this)
+        restoreFaviconCache()
         sessionStore = BrowserSessionStore(this)
         uiSettingsStore = BrowserUiSettingsStore(this)
         uiSettings = JSONObject(uiSettingsStore.loadJson())
@@ -222,6 +232,7 @@ class MainActivity : Activity() {
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             }
             addJavascriptInterface(ChromeBridge(), "NativeBrowser")
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
 
@@ -330,6 +341,62 @@ class MainActivity : Activity() {
         chromeView.post { chromeView.evaluateJavascript(script, null) }
     }
 
+    private fun faviconHost(raw: String): String? = runCatching {
+        Uri.parse(raw).host?.removePrefix("www.")?.lowercase()?.takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+    private fun restoreFaviconCache() {
+        val raw = getSharedPreferences(FAVICON_PREFS, MODE_PRIVATE)
+            .getString(FAVICON_CACHE_KEY, null) ?: return
+        runCatching {
+            val stored = JSONObject(raw)
+            val keys = stored.keys()
+            while (keys.hasNext()) {
+                val host = keys.next()
+                val data = stored.optString(host)
+                if (host.isNotBlank() && data.startsWith("data:image/png;base64,")) {
+                    faviconCache[host] = data
+                }
+            }
+            while (faviconCache.size > MAX_CACHED_FAVICONS) {
+                faviconCache.remove(faviconCache.keys.firstOrNull() ?: break)
+            }
+        }
+    }
+
+    private fun persistFaviconCache() {
+        val stored = JSONObject()
+        faviconCache.forEach { (host, data) -> stored.put(host, data) }
+        getSharedPreferences(FAVICON_PREFS, MODE_PRIVATE).edit()
+            .putString(FAVICON_CACHE_KEY, stored.toString())
+            .apply()
+    }
+
+    private fun encodeFavicon(bitmap: Bitmap): String? = runCatching {
+        val scaled = Bitmap.createScaledBitmap(bitmap, FAVICON_SIZE_PX, FAVICON_SIZE_PX, true)
+        val output = ByteArrayOutputStream()
+        val compressed = scaled.compress(Bitmap.CompressFormat.PNG, 100, output)
+        val bytes = output.toByteArray()
+        output.close()
+        if (!compressed || bytes.isEmpty() || bytes.size > MAX_FAVICON_BYTES) null
+        else "data:image/png;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }.getOrNull()
+
+    private fun rememberFavicon(tab: BrowserTab, bitmap: Bitmap) {
+        val dataUrl = encodeFavicon(bitmap) ?: return
+        tab.faviconDataUrl = dataUrl
+        if (!tab.isPrivate) {
+            faviconHost(tab.url)?.let { host ->
+                faviconCache[host] = dataUrl
+                while (faviconCache.size > MAX_CACHED_FAVICONS) {
+                    faviconCache.remove(faviconCache.keys.firstOrNull() ?: break)
+                }
+                persistFaviconCache()
+            }
+        }
+        if (currentTabId == tab.id) pushBrowserState()
+    }
+
     private fun pushBrowserState() {
         if (!::chromeView.isInitialized || !chromePageReady) return
         val array = JSONArray()
@@ -342,22 +409,39 @@ class MainActivity : Activity() {
                     Uri.parse(url).host.orEmpty().removePrefix("www.").firstOrNull()?.uppercase() ?: "W"
                 }.getOrDefault("W")
             }
-            array.put(
-                JSONObject()
-                    .put("id", tab.id)
-                    .put("title", tab.title.ifBlank { "برگهٔ جدید" })
-                    .put("url", url)
-                    .put("isHome", tab.isHome)
-                    .put("favicon", favicon)
-            )
+            val item = JSONObject()
+                .put("id", tab.id)
+                .put("title", tab.title.ifBlank { "برگهٔ جدید" })
+                .put("url", url)
+                .put("isHome", tab.isHome)
+                .put("favicon", favicon)
+            val iconData = tab.faviconDataUrl
+                ?: if (!tab.isPrivate) faviconHost(url)?.let { faviconCache[it] } else null
+            if (!iconData.isNullOrBlank()) item.put("faviconDataUrl", iconData)
+            array.put(item)
         }
         val active = currentTab()
+        val homeShortcuts = JSONArray().apply {
+            storage.homeShortcuts().forEach { entry ->
+                val item = JSONObject().put("title", entry.title).put("url", entry.url)
+                faviconHost(entry.url)?.let { host ->
+                    faviconCache[host]?.let { item.put("faviconDataUrl", it) }
+                }
+                put(item)
+            }
+        }
+        val desktop = active?.let {
+            it.webView.settings.userAgentString.contains("X11; Linux x86_64")
+        } ?: false
         val payload = JSONObject()
             .put("tabs", array)
             .put("activeId", currentTabId)
             .put("canGoBack", active?.let { !it.isHome && it.webView.canGoBack() } ?: false)
             .put("canGoForward", active?.let { !it.isHome && it.webView.canGoForward() } ?: false)
             .put("isBookmarked", active?.let { !it.isHome && storage.isBookmarked(it.url) } ?: false)
+            .put("homeShortcuts", homeShortcuts)
+            .put("privateMode", privateBrowsingMode)
+            .put("isDesktopMode", desktop)
         val script = "window.arazoNativeState && window.arazoNativeState(" +
             JSONObject.quote(payload.toString()) + ");"
         chromeView.post { chromeView.evaluateJavascript(script, null) }
@@ -367,7 +451,7 @@ class MainActivity : Activity() {
         val safe = if (::uiSettingsStore.isInitialized) uiSettingsStore.saveJson(raw) else raw
         uiSettings = runCatching { JSONObject(safe) }.getOrDefault(JSONObject())
         val light = uiSettings.optString("theme", "dark") == "light"
-        background = Color.parseColor(if (light) "#f2f4fb" else "#080a14")
+        background = Color.parseColor(if (light) "#f2f4fb" else "#000000")
         panel = Color.parseColor(if (light) "#ffffff" else "#101427")
         panelRaised = Color.parseColor(if (light) "#eef1f9" else "#181d38")
         border = Color.parseColor(if (light) "#dce1ef" else "#333a5a")
@@ -395,8 +479,14 @@ class MainActivity : Activity() {
         val zoom = uiSettings.optInt("pageZoom", 100).coerceIn(80, 150)
         tabs.forEach { tab ->
             tab.webView.settings.textZoom = zoom
-            tab.webView.setInitialScale(zoom)
             tab.webView.setBackgroundColor(background)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tab.webView.settings.forceDark = if (light) {
+                    WebSettings.FORCE_DARK_OFF
+                } else {
+                    WebSettings.FORCE_DARK_ON
+                }
+            }
         }
         val engine = runCatching {
             BrowserSearchEngine.valueOf(uiSettings.optString("searchEngine", "google").uppercase())
@@ -447,11 +537,22 @@ class MainActivity : Activity() {
         }
 
         @android.webkit.JavascriptInterface
-        fun setOverlayState(settingsVisible: Boolean, tabsVisible: Boolean) {
+        fun setOverlayState(
+            settingsVisible: Boolean,
+            tabsVisible: Boolean,
+            homeVisible: Boolean,
+            searchVisible: Boolean,
+            loadingVisible: Boolean
+        ) {
             mainHandler.post {
                 settingsOverlayOpen = settingsVisible
                 tabsOverlayOpen = tabsVisible
-                if (::chromeView.isInitialized) chromeView.overlayVisible = settingsVisible || tabsVisible
+                searchOverlayOpen = searchVisible
+                loadingOverlayOpen = loadingVisible
+                if (::chromeView.isInitialized) {
+                    chromeView.overlayVisible =
+                        settingsVisible || tabsVisible || homeVisible || searchVisible || loadingVisible
+                }
             }
         }
 
@@ -509,6 +610,46 @@ class MainActivity : Activity() {
         }
 
         @android.webkit.JavascriptInterface
+        fun showBookmarksAndHistory() {
+            mainHandler.post { showBookmarksAndHistoryDialog() }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun addToHomePage() {
+            mainHandler.post { addCurrentPageToHomePage() }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun findInPage() {
+            mainHandler.post { promptFindInPage() }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun translateCurrentPage() {
+            mainHandler.post { translateCurrentPageInNewTab() }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun shareCurrentPage() {
+            mainHandler.post { shareCurrentPageExternally() }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun showDownloads() {
+            mainHandler.post { showDownloadsDialog() }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun setPrivateMode(enabled: Boolean) {
+            mainHandler.post { setPrivateBrowsing(enabled) }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun exitBrowser() {
+            mainHandler.post { finish() }
+        }
+
+        @android.webkit.JavascriptInterface
         fun toggleDesktopMode() {
             mainHandler.post { this@MainActivity.toggleDesktopMode() }
         }
@@ -516,6 +657,11 @@ class MainActivity : Activity() {
         @android.webkit.JavascriptInterface
         fun checkForUpdates() {
             mainHandler.post { this@MainActivity.checkForUpdates(showFeedback = true, force = true) }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun showAbout() {
+            mainHandler.post { showAboutDialog() }
         }
     }
 
@@ -574,7 +720,8 @@ class MainActivity : Activity() {
         val tab = BrowserTab(
             id = nextTabId++,
             webView = WebView(this),
-            isLoaded = !showHome && !initialUrl.isNullOrBlank()
+            isLoaded = !showHome && !initialUrl.isNullOrBlank(),
+            isPrivate = privateBrowsingMode
         )
         configureWebView(tab)
         tabs.add(tab)
@@ -619,9 +766,15 @@ class MainActivity : Activity() {
 
     private fun persistSession() {
         if (!::sessionStore.isInitialized) return
-        val currentIndex = tabs.indexOfFirst { it.id == currentTabId }.coerceAtLeast(0)
+        val restorableTabs = tabs.filterNot { it.isPrivate }
+        if (restorableTabs.isEmpty()) {
+            sessionStore.clear()
+            return
+        }
+        val currentIndex = restorableTabs.indexOfFirst { it.id == currentTabId }
+            .takeIf { it >= 0 } ?: 0
         sessionStore.save(
-            tabs.map { BrowserSessionTab(url = if (it.isHome) "" else it.url, title = it.title) },
+            restorableTabs.map { BrowserSessionTab(url = if (it.isHome) "" else it.url, title = it.title) },
             currentIndex
         )
     }
@@ -633,8 +786,8 @@ class MainActivity : Activity() {
         webView.isSaveEnabled = true
         webView.settings.apply {
             javaScriptEnabled = true
-            domStorageEnabled = true
-            databaseEnabled = true
+            domStorageEnabled = !tab.isPrivate
+            databaseEnabled = !tab.isPrivate
             loadsImagesAutomatically = true
             loadWithOverviewMode = true
             useWideViewPort = true
@@ -645,13 +798,18 @@ class MainActivity : Activity() {
             javaScriptCanOpenWindowsAutomatically = false
             allowFileAccess = false
             allowContentAccess = false
-            cacheMode = WebSettings.LOAD_DEFAULT
+            cacheMode = if (tab.isPrivate) WebSettings.LOAD_NO_CACHE else WebSettings.LOAD_DEFAULT
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
             textZoom = uiSettings.optInt("pageZoom", 100).coerceIn(80, 150)
         }
-        webView.setInitialScale(uiSettings.optInt("pageZoom", 100).coerceIn(80, 150))
+        CookieManager.getInstance().setAcceptCookie(!tab.isPrivate)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            webView.settings.forceDark = if (
+                uiSettings.optString("theme", "dark") == "dark"
+            ) WebSettings.FORCE_DARK_ON else WebSettings.FORCE_DARK_OFF
+        }
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
@@ -665,6 +823,7 @@ class MainActivity : Activity() {
                 tab.isHome = false
                 tab.isLoaded = true
                 tab.url = url
+                tab.faviconDataUrl = if (tab.isPrivate) null else faviconHost(url)?.let { faviconCache[it] }
                 if (currentTabId == tab.id) {
                     notifyChromeProgress(8, "در حال بارگذاری…")
                     pushBrowserState()
@@ -674,7 +833,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String) {
                 tab.url = url
                 tab.title = view.title?.takeIf { it.isNotBlank() } ?: url
-                storage.addHistory(tab.title, url)
+                if (!tab.isPrivate) storage.addHistory(tab.title, url)
                 persistSession()
                 if (currentTabId == tab.id) {
                     notifyChromeProgress(100, "بارگذاری شد")
@@ -732,6 +891,10 @@ class MainActivity : Activity() {
         }
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onReceivedIcon(view: WebView, icon: Bitmap?) {
+                if (icon != null) rememberFavicon(tab, icon)
+            }
+
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 if (currentTabId == tab.id) {
                     val status = if (newProgress >= 100) "بارگذاری شد" else "در حال بارگذاری…"
@@ -919,8 +1082,11 @@ class MainActivity : Activity() {
     private var tabDialog: AlertDialog? = null
 
     private fun switchToTab(id: Long) {
-        if (tabs.none { it.id == id }) return
+        val selected = tabs.firstOrNull { it.id == id } ?: return
+        if (privateBrowsingMode) selected.isPrivate = true
         currentTabId = id
+        CookieManager.getInstance().setAcceptCookie(!selected.isPrivate)
+        CookieManager.getInstance().flush()
         renderCurrentTab()
         currentTab()?.let { loadTabIfNeeded(it) }
         persistSession()
@@ -961,6 +1127,162 @@ class MainActivity : Activity() {
     }
 
     private fun currentTab(): BrowserTab? = tabs.firstOrNull { it.id == currentTabId }
+
+    private fun addCurrentPageToHomePage() {
+        val tab = currentTab()
+        if (tab == null || tab.isHome || tab.url.isBlank()) {
+            toast("ابتدا یک صفحهٔ وب را باز کن.")
+            return
+        }
+        storage.addHomeShortcut(tab.title, tab.url)
+        pushBrowserState()
+        toast("صفحه به میانبرهای صفحهٔ اصلی افزوده شد.")
+    }
+
+    private fun showBookmarksAndHistoryDialog() {
+        val bookmarks = storage.bookmarks()
+        val history = storage.history()
+        val choices = arrayOf(
+            "نشانک‌ها (" + bookmarks.size + ")",
+            "تاریخچه (" + history.size + ")"
+        )
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("نشانک‌ها و تاریخچه")
+            .setItems(choices) { _, selected ->
+                if (selected == 0) showEntries(bookmarks, "نشانک‌ها", true)
+                else showEntries(history, "تاریخچه", false)
+            }
+            .setNegativeButton("بستن", null)
+            .create()
+        showPolishedDialog(dialog)
+    }
+
+    private fun promptFindInPage() {
+        val tab = currentTab()
+        if (tab == null || tab.isHome) {
+            toast("ابتدا یک صفحهٔ وب را باز کن.")
+            return
+        }
+        val input = EditText(this).apply {
+            hint = "عبارت موردنظر"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("پیدا کردن در صفحه")
+            .setView(input)
+            .setPositiveButton("پیدا کن") { _, _ ->
+                val query = input.text?.toString()?.trim().orEmpty()
+                if (query.isNotBlank()) tab.webView.findAllAsync(query)
+            }
+            .setNegativeButton("انصراف") { _, _ -> tab.webView.clearMatches() }
+            .create()
+        showPolishedDialog(dialog)
+        input.requestFocus()
+    }
+
+    private fun translateCurrentPageInNewTab() {
+        val tab = currentTab()
+        if (tab == null || tab.isHome || tab.url.isBlank()) {
+            toast("ابتدا یک صفحهٔ وب را باز کن.")
+            return
+        }
+        val translatedUrl = "https://translate.google.com/translate?sl=auto&tl=fa&u=" + Uri.encode(tab.url)
+        createTab(showHome = false, initialUrl = translatedUrl)
+    }
+
+    private fun shareCurrentPageExternally() {
+        val tab = currentTab()
+        if (tab == null || tab.isHome || tab.url.isBlank()) {
+            toast("ابتدا یک صفحهٔ وب را باز کن.")
+            return
+        }
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, tab.title + "\n" + tab.url)
+        }
+        runCatching { startActivity(Intent.createChooser(shareIntent, "اشتراک‌گذاری صفحه")) }
+            .onFailure { toast("اشتراک‌گذاری در دسترس نیست.") }
+    }
+
+    private fun showDownloadsDialog() {
+        val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val rows = mutableListOf<Pair<Long, String>>()
+        runCatching {
+            manager.query(DownloadManager.Query()).use { cursor ->
+                val idColumn = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
+                val titleColumn = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)
+                val statusColumn = cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
+                while (cursor.moveToNext()) {
+                    val status = cursor.getInt(statusColumn)
+                    val statusText = when (status) {
+                        DownloadManager.STATUS_SUCCESSFUL -> "دریافت‌شده"
+                        DownloadManager.STATUS_FAILED -> "ناموفق"
+                        DownloadManager.STATUS_PAUSED -> "متوقف‌شده"
+                        DownloadManager.STATUS_RUNNING -> "در حال دریافت"
+                        else -> "در صف دریافت"
+                    }
+                    rows += cursor.getLong(idColumn) to (cursor.getString(titleColumn) + " · " + statusText)
+                }
+            }
+        }.onFailure { toast("فهرست دانلودها در دسترس نیست."); return }
+        if (rows.isEmpty()) {
+            toast("هنوز فایلی دانلود نشده است.")
+            return
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("دانلودها")
+            .setItems(rows.map { it.second }.toTypedArray()) { _, index ->
+                val uri = manager.getUriForDownloadedFile(rows[index].first)
+                if (uri == null) {
+                    toast("این فایل هنوز آمادهٔ بازشدن نیست.")
+                } else {
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "*/*")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    runCatching { startActivity(intent) }
+                        .onFailure { toast("برنامه‌ای برای بازکردن این فایل پیدا نشد.") }
+                }
+            }
+            .setNegativeButton("بستن", null)
+            .create()
+        showPolishedDialog(dialog)
+    }
+
+    private fun setPrivateBrowsing(enabled: Boolean) {
+        if (privateBrowsingMode == enabled) return
+        privateBrowsingMode = enabled
+        if (enabled) {
+            currentTab()?.let { tab ->
+                tab.isPrivate = true
+                tab.webView.clearHistory()
+                tab.webView.settings.domStorageEnabled = false
+                tab.webView.settings.databaseEnabled = false
+                tab.webView.settings.cacheMode = WebSettings.LOAD_NO_CACHE
+            }
+            CookieManager.getInstance().setAcceptCookie(false)
+            CookieManager.getInstance().flush()
+            persistSession()
+            toast("حالت خصوصی روشن شد؛ تاریخچه و تب خصوصی ذخیره نمی‌شوند. کوکی‌های قبلی پاک نمی‌شوند و این حالت پروفایل کوکی کاملاً جداگانه‌ای نیست.")
+        } else {
+            tabs.forEach { tab ->
+                if (tab.isPrivate) {
+                    tab.isPrivate = false
+                    tab.webView.clearHistory()
+                    tab.webView.settings.domStorageEnabled = true
+                    tab.webView.settings.databaseEnabled = true
+                    tab.webView.settings.cacheMode = WebSettings.LOAD_DEFAULT
+                }
+            }
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().flush()
+            persistSession()
+            toast("حالت خصوصی خاموش شد.")
+        }
+        pushBrowserState()
+    }
 
     private fun showEntries(entries: List<BrowserEntry>, title: String, isBookmark: Boolean) {
         if (entries.isEmpty()) {
@@ -1431,6 +1753,7 @@ class MainActivity : Activity() {
         tab.webView.settings.useWideViewPort = true
         tab.webView.settings.loadWithOverviewMode = isDesktop
         tab.webView.reload()
+        pushBrowserState()
         toast(if (isDesktop) "نمایش موبایل فعال شد." else "نمایش دسکتاپ درخواست شد.")
     }
 
@@ -1635,116 +1958,97 @@ class MainActivity : Activity() {
         showPolishedDialog(dialog)
     }
 
-    private fun showAboutUpdateDialog(update: AppUpdate) {
+    internal fun buildUpdateDialogContent(update: AppUpdate): LinearLayout {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(18), dp(8), dp(18), dp(8))
+            setPadding(dp(18), dp(12), dp(18), dp(8))
+            tag = "arazo-flat-update-content"
         }
 
-        val hero = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(70, 58, 160), Color.rgb(39, 48, 105), panel)
+        fun addDivider() {
+            content.addView(View(this).apply {
+                tag = "arazo-update-divider"
+                setBackgroundColor(Color.argb(72, 255, 255, 255))
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
             ).apply {
-                cornerRadius = dp(21).toFloat()
-                setStroke(dp(1), Color.rgb(77, 80, 148))
-            }
+                topMargin = dp(11)
+                bottomMargin = dp(11)
+            })
         }
-        hero.addView(TextView(this).apply {
-            text = "نسخهٔ تازه آماده است"
-            textSize = 10.5f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(226, 222, 255))
-            background = rounded(Color.argb(42, 255, 255, 255), 20)
-            setPadding(dp(11), dp(5), dp(11), dp(5))
-        })
-        hero.addView(TextView(this).apply {
-            text = "به ARAZO جدید سلام کن"
+
+        content.addView(TextView(this).apply {
+            text = "به‌روزرسانی ARAZO"
             textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
             setTextColor(Color.WHITE)
-            setPadding(0, dp(10), 0, dp(4))
+            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
         })
-        hero.addView(TextView(this).apply {
-            text = "نسخهٔ " + update.version + " برای نصب در دسترس است."
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setTextColor(Color.rgb(204, 208, 239))
-        })
-        content.addView(hero, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+
+        addDivider()
 
         val versions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
-            setPadding(0, dp(13), 0, dp(12))
+            gravity = Gravity.CENTER_VERTICAL
         }
-        fun versionCard(label: String, version: String, highlighted: Boolean): View =
+        fun versionColumn(label: String, version: String, highlighted: Boolean): View =
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 layoutDirection = View.LAYOUT_DIRECTION_RTL
-                setPadding(dp(7), dp(10), dp(7), dp(10))
-                background = rounded(
-                    if (highlighted) Color.rgb(39, 49, 84) else panel,
-                    14,
-                    if (highlighted) accent else border
-                )
                 addView(TextView(this@MainActivity).apply {
                     text = label
-                    textSize = 9f
-                    setTextColor(mutedText)
+                    textSize = 10f
+                    setTextColor(Color.rgb(174, 177, 182))
+                    gravity = Gravity.CENTER
                 })
                 addView(TextView(this@MainActivity).apply {
                     text = version
-                    textSize = 15f
+                    textSize = 16f
                     typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(if (highlighted) accentBright else textColor)
+                    setTextColor(if (highlighted) Color.rgb(66, 133, 244) else Color.WHITE)
                     setPadding(0, dp(4), 0, 0)
+                    gravity = Gravity.CENTER
                 })
             }
-        versions.addView(versionCard("نسخهٔ فعلی", BuildConfig.VERSION_NAME, false),
-            LinearLayout.LayoutParams(0, dp(62), 1f).apply { rightMargin = dp(5) })
-        versions.addView(versionCard("نسخهٔ جدید", update.version, true),
-            LinearLayout.LayoutParams(0, dp(62), 1f).apply { leftMargin = dp(5) })
+        versions.addView(versionColumn("نسخهٔ فعلی", BuildConfig.VERSION_NAME, false),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        versions.addView(versionColumn("نسخهٔ جدید", update.version, true),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         content.addView(versions)
 
+        addDivider()
+
         content.addView(TextView(this).apply {
-            text = "تغییرات این نسخه"
-            textSize = 12f
+            text = "تغییرات"
+            textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(softText)
-            setPadding(dp(2), 0, dp(2), dp(8))
+            setTextColor(Color.WHITE)
+            gravity = Gravity.RIGHT
+            setPadding(0, 0, 0, dp(8))
         })
-        val notesCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(panel, 15, border)
-            setPadding(dp(13), dp(11), dp(13), dp(11))
-        }
         val notes = ScrollView(this).apply {
             overScrollMode = View.OVER_SCROLL_NEVER
+            isFillViewport = true
             addView(TextView(this@MainActivity).apply {
                 text = update.notes.ifBlank { "بهبودهای عملکرد و پایداری برنامه." }
                 textSize = 12f
-                setTextColor(textColor)
+                setTextColor(Color.rgb(225, 225, 225))
                 textDirection = View.TEXT_DIRECTION_FIRST_STRONG
                 gravity = Gravity.RIGHT
                 setLineSpacing(dp(3).toFloat(), 1f)
             })
         }
-        notesCard.addView(notes, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(125)
+        content.addView(notes, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(145)
         ))
-        content.addView(notesCard)
+        return content
+    }
 
+    private fun showAboutUpdateDialog(update: AppUpdate) {
+        val content = buildUpdateDialogContent(update)
         val alert = AlertDialog.Builder(this)
             .setView(content)
             .setPositiveButton("دانلود و نصب", null)
@@ -1754,14 +2058,15 @@ class MainActivity : Activity() {
             polishDialogWindow(alert)
             alert.getButton(AlertDialog.BUTTON_POSITIVE).apply {
                 setTextColor(Color.WHITE)
-                backgroundTintList = ColorStateList.valueOf(accent)
+                backgroundTintList = ColorStateList.valueOf(Color.rgb(66, 133, 244))
                 setOnClickListener {
                     alert.dismiss()
                     downloadAndInstallUpdate(update)
                 }
             }
             alert.getButton(AlertDialog.BUTTON_NEGATIVE).apply {
-                setTextColor(softText)
+                setTextColor(Color.rgb(205, 205, 205))
+                backgroundTintList = ColorStateList.valueOf(panel)
                 setOnClickListener {
                     getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit()
                         .putString(DEFERRED_UPDATE_VERSION, update.version).apply()
@@ -2037,13 +2342,19 @@ class MainActivity : Activity() {
         if (settingsOverlayOpen && ::chromeView.isInitialized) {
             chromeView.evaluateJavascript("window.handleAndroidBack && window.handleAndroidBack();", null)
             settingsOverlayOpen = false
-            chromeView.overlayVisible = tabsOverlayOpen
+            chromeView.overlayVisible = tabsOverlayOpen || searchOverlayOpen || loadingOverlayOpen || (currentTab()?.isHome == true)
             return
         }
         if (tabsOverlayOpen && ::chromeView.isInitialized) {
             chromeView.evaluateJavascript("window.handleAndroidBack && window.handleAndroidBack();", null)
             tabsOverlayOpen = false
-            chromeView.overlayVisible = settingsOverlayOpen
+            chromeView.overlayVisible = settingsOverlayOpen || searchOverlayOpen || loadingOverlayOpen || (currentTab()?.isHome == true)
+            return
+        }
+        if (searchOverlayOpen && ::chromeView.isInitialized) {
+            chromeView.evaluateJavascript("window.handleAndroidBack && window.handleAndroidBack();", null)
+            searchOverlayOpen = false
+            chromeView.overlayVisible = settingsOverlayOpen || tabsOverlayOpen || loadingOverlayOpen || (currentTab()?.isHome == true)
             return
         }
         val tab = currentTab()
@@ -2095,5 +2406,10 @@ class MainActivity : Activity() {
         private const val LAST_UPDATE_CHECK = "last_update_check"
         private const val DEFERRED_UPDATE_VERSION = "deferred_update_version"
         private const val UPDATE_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
+        private const val FAVICON_SIZE_PX = 48
+        private const val MAX_FAVICON_BYTES = 24 * 1024
+        private const val MAX_CACHED_FAVICONS = 32
+        private const val FAVICON_PREFS = "arazo_favicon_cache"
+        private const val FAVICON_CACHE_KEY = "favicons_by_host"
     }
 }
