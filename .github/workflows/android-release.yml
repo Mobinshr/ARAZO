@@ -53,7 +53,7 @@ jobs:
 
       - name: Download the exact unsigned APK from successful Android CI
         if: steps.existing.outputs.exists != 'true'
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: ARAZO-${{ steps.version.outputs.version }}-unsigned-release
           github-token: ${{ github.token }}
